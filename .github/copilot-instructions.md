@@ -1,0 +1,77 @@
+# Home Server: instructions for coding agents
+
+Personal website and tools for one family, served from a single-board computer on a home
+network. One server, no staging; downtime is acceptable. See `README.md` for features, setup and
+the data directory layout. This file covers conventions and pitfalls.
+
+## Layout
+
+npm workspaces, TypeScript everywhere:
+
+- `shared/`: API contract types (`api.ts`), shared limits, Scryfall helpers. Imported as
+  `@home/shared`, straight from source (no build). Must stay runtime-agnostic: no `node:` or
+  DOM imports.
+- `server/`: Express 5. `src/index.ts` wires real dependencies into `createApp()` (`src/app.ts`).
+  More in `.github/instructions/server.instructions.md`.
+- `web/`: React 19 + Vite + React Router 8 + Bootstrap. More in
+  `.github/instructions/web.instructions.md`.
+- Magic: The Gathering / Tabletop Simulator domain rules:
+  `.github/instructions/magic.instructions.md`.
+
+## Toolchain pitfalls
+
+- **Node 26 is required** (`.nvmrc`). A new shell may default to an older Node, and then the
+  server fails with `Unknown file extension ".ts"`. Run `nvm use` (after
+  `source ~/.nvm/nvm.sh` if needed) before any `node`/`npm`/`npx` command.
+- **The server runs `.ts` files directly through Node's type stripping; there is no compile
+  step.** This means:
+  - Relative imports must include the `.ts` extension (`import { x } from './foo.ts'`).
+  - Only erasable TypeScript syntax is allowed: no `enum`, `namespace`, constructor parameter
+    properties, or `import x = require()`. `tsconfig` enforces this (`erasableSyntaxOnly`).
+  - Use `import type` / `type` modifiers for type-only imports (`verbatimModuleSyntax`).
+- Prefer built-ins over new dependencies: `fetch` (not axios), `node --env-file` (not dotenv),
+  `crypto.randomUUID()`. Ask before adding a package.
+
+## Verify every change
+
+```sh
+npm run typecheck && npm run lint && npm test && npm run build
+```
+
+Format with `npm run format`. Prettier style: no semicolons, single quotes, 100-column lines,
+no trailing commas.
+
+## Conventions
+
+- **Unit tests only**, with Vitest, in a colocated `*.test.ts(x)` next to the code. No
+  integration or end-to-end tests. Server route tests use supertest with in-memory fakes (see
+  `server/src/app.test.ts`).
+- **Settings:** values that are the same on every machine go in the `settings` object in
+  `server/src/config.ts`, and modules import them directly. Per-machine values and secrets come
+  from `.env` through `loadConfig()` and are passed in from `index.ts`; document any new
+  variable in `server/.env.example`. Facts about outside systems (Microsoft or Scryfall URLs,
+  TTS format constants) stay next to the code that uses them.
+- **Shared contracts:** request/response shapes used by both sides live in `shared/src/api.ts`.
+  Limits both sides enforce (e.g. `MAX_DECK_PHOTOS`) live in `shared/src/limits.ts`.
+- **Runtime data** lives under `DATA_DIR` (default `./data`, git-ignored). Never commit it, and
+  never read or write it from tests; use temp dirs.
+- `.local-dev/` is the owner's scratch folder (git-ignored). Don't rely on it.
+
+## Don't break
+
+- The secret-santa client (a separate repo, deployed into `data/santa-client/`) calls
+  `GET /elf/:elfId`, `GET /elfList/:elfId` and `PUT /elfList/:elfId`. Keep those paths and
+  response shapes.
+- Old URLs people use: `/files`, `/magic`, `/upload`, `/hi<name>`, `/files/<name>`, `/santa/<id>`,
+  `/health`, and the redirect slugs in `redirects.json`.
+
+## Roadmap (design with these in mind; don't build unless asked)
+
+- Files: folders, upload, delete, disk-space display, maybe S3/SFTP. Extend the `FileStore`
+  interface in `server/src/services/fileStore.ts`.
+- Magic: a "paste a deck list" tab that parses quantities, set codes and `Front // Back` names,
+  feeding `buildDeck(CardRequest[])` in `server/src/services/deckBuilder.ts`.
+- Messages: more recipients (`/hi<name>`) and audio recordings.
+- Upload: require login and show free space.
+- Removed on purpose: tappedout deck scraping, and the old nested-directory support in
+  `/files`.
