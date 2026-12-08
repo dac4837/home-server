@@ -1,0 +1,103 @@
+import type { DeckList } from '@home/shared'
+import { describe, expect, it } from 'vitest'
+import {
+  addCards,
+  cardCount,
+  changeArt,
+  deckFromList,
+  emptyDeck,
+  findCard,
+  newCard,
+  removeCard,
+  updateCard,
+  type Deck
+} from './model.ts'
+
+const names = (cards: { name: string }[]) => cards.map((c) => c.name)
+
+describe('deckFromList', () => {
+  it('expands quantities and separates double-faced cards', () => {
+    const list: DeckList = {
+      commanders: [{ name: 'Atraxa', front: 'atraxa.jpg', quantity: 1 }],
+      mainBoard: [
+        { name: 'Island', front: 'island.jpg', quantity: 2 },
+        { name: 'Delver', front: 'd1.jpg', back: 'd2.jpg', quantity: 1 }
+      ],
+      tokens: [{ name: 'Treasure', front: 't.jpg' }]
+    }
+
+    const deck = deckFromList(list)
+
+    expect(names(deck.mainboard)).toEqual(['Island', 'Island'])
+    expect(deck.double).toEqual([expect.objectContaining({ name: 'Delver', back: 'd2.jpg' })])
+    expect(names(deck.commander)).toEqual(['Atraxa'])
+    expect(names(deck.tokens)).toEqual(['Treasure'])
+    expect(new Set([...deck.mainboard, ...deck.double].map((c) => c.id)).size).toBe(3)
+  })
+})
+
+describe('addCards', () => {
+  it('adds copies to the front of the pile', () => {
+    const deck = addCards(emptyDeck(), 'tokens', { name: 'Clue', front: 'clue.jpg' }, 2)
+    expect(names(deck.tokens)).toEqual(['Clue', 'Clue'])
+  })
+
+  it('adds a flippable copy when a double-sided card goes in the mainboard', () => {
+    const deck = addCards(emptyDeck(), 'mainboard', { name: 'Delver', front: 'a', back: 'b' }, 2)
+    expect(deck.mainboard.map(({ name, front, back }) => ({ name, front, back }))).toEqual([
+      { name: 'Delver', front: 'a', back: undefined },
+      { name: 'Delver', front: 'a', back: undefined }
+    ])
+    expect(deck.double).toEqual([expect.objectContaining({ name: 'Delver', back: 'b' })])
+    expect(cardCount(deck)).toBe(3)
+  })
+
+  it('does not mutate the original deck', () => {
+    const original = emptyDeck()
+    addCards(original, 'mainboard', { name: 'Island', front: 'i' })
+    expect(cardCount(original)).toBe(0)
+  })
+})
+
+describe('editing', () => {
+  const setup = (): { deck: Deck; id: string } => {
+    const card = newCard({ name: 'Sol Ring', front: 'sol.jpg' })
+    return { deck: { ...emptyDeck(), mainboard: [card] }, id: card.id }
+  }
+
+  it('updates a card in place', () => {
+    const { deck, id } = setup()
+    const updated = updateCard(deck, id, { name: 'Sol Ring', front: 'new.jpg' })
+    expect(updated.mainboard).toEqual([{ id, name: 'Sol Ring', front: 'new.jpg' }])
+  })
+
+  it('moves a card to another pile', () => {
+    const { deck, id } = setup()
+    const moved = updateCard(deck, id, { name: 'Sol Ring', front: 'sol.jpg' }, 'commander')
+    expect(moved.mainboard).toEqual([])
+    expect(findCard(moved, id)?.pile).toBe('commander')
+  })
+
+  it('removes a card', () => {
+    const { deck, id } = setup()
+    expect(cardCount(removeCard(deck, id))).toBe(0)
+  })
+
+  it('keeps the existing back when new art has none', () => {
+    const card = newCard({ name: 'Delver', front: 'a', back: 'b' })
+    const deck = { ...emptyDeck(), double: [card] }
+    const updated = changeArt(deck, card.id, { name: 'Delver of Secrets', front: 'c' })
+    expect(updated.double[0]).toEqual({
+      id: card.id,
+      name: 'Delver of Secrets',
+      front: 'c',
+      back: 'b'
+    })
+  })
+
+  it('ignores unknown card ids', () => {
+    const { deck } = setup()
+    expect(removeCard(deck, 'missing')).toBe(deck)
+    expect(updateCard(deck, 'missing', { name: 'x', front: 'y' })).toBe(deck)
+  })
+})

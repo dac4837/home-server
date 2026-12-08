@@ -1,32 +1,35 @@
 {
   "name": "home-server",
-  "version": "1.0.0",
-  "main": "index.js",
-  "author": "David Collins",
-  "license": "MIT",
-  "scripts": {
-    "start": "node src/index.js --offline",
-    "build-cache": "node build-cache.js",
-    "lint": "eslint src --ext .js",
-    "start-dev": "rm -rf client && cp -r ../home-server-ui/build client && node src/index.js --offline"
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "shared",
+    "server",
+    "web"
+  ],
+  "engines": {
+    "node": ">=26.14.0"
   },
-  "dependencies": {
-    "@google/genai": "^1.37.0",
-    "axios": "^1.15.2",
-    "dotenv": "^16.6.1",
-    "express": "^5.2.1",
-    "formidable": "^3.0.0",
-    "jsdom": "^26.1.0",
-    "jsonwebtoken": "^9.0.3",
-    "jwks-rsa": "^4.0.1"
+  "scripts": {
+    "start": "npm run start --workspace server",
+    "dev": "npm run dev --workspace server & npm run dev --workspace web",
+    "build": "npm run build --workspace web",
+    "build-cache": "npm run build-cache --workspace server",
+    "test": "vitest run",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "lint": "eslint .",
+    "format": "prettier --write ."
   },
   "devDependencies": {
-    "eslint": "^9.39.2"
-  },
-  "engines": {
-    "node": "v22.14.0"
-  },
-  "overrides": {
-    "qs": "^6.14.1"
+    "@eslint/js": "^10.0.1",
+    "@types/node": "^26.6.11",
+    "eslint": "^10.16.0",
+    "eslint-config-prettier": "^10.1.9",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "globals": "^17.15.0",
+    "prettier": "^3.10.2",
+    "typescript": "^6.0.3",
+    "typescript-eslint": "^8.74.0",
+    "vitest": "^5.1.2"
   }
 }
