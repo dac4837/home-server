@@ -19,6 +19,8 @@ export function UploadPage() {
   const [file, setFile] = useState<File | null>(null)
   const [status, setStatus] = useState<Status>({ kind: 'idle' })
 
+  const uploading = status.kind === 'uploading'
+
   const submit = async (event: FormEvent) => {
     event.preventDefault()
     if (!file) return
@@ -44,16 +46,13 @@ export function UploadPage() {
           className="form-control mb-2"
           type="file"
           aria-label="File to upload"
+          disabled={uploading}
           onChange={(e) => {
             setStatus({ kind: 'idle' })
             setFile(e.target.files?.[0] ?? null)
           }}
         />
-        <button
-          className="btn btn-primary"
-          type="submit"
-          disabled={!file || status.kind === 'uploading'}
-        >
+        <button className="btn btn-primary" type="submit" disabled={!file || uploading}>
           Upload
         </button>
       </form>

@@ -47,11 +47,15 @@ export function cardCount(deck: Deck): number {
   return PILES.reduce((total, { id }) => total + deck[id].length, 0)
 }
 
-/** Builds a deck from the server's card list. Double-faced cards go to their own pile. */
+/**
+ * Builds a deck from the server's card list. Like `addCards`, each double-faced card is kept in
+ * the mainboard with the standard back (so it shuffles normally) plus one flippable copy in the
+ * double-sided pile.
+ */
 export function deckFromList(list: DeckList): Deck {
   return {
-    mainboard: expand(list.mainBoard.filter((card) => !isDoubleSided(card))),
-    double: expand(list.mainBoard.filter(isDoubleSided)),
+    mainboard: expand(list.mainBoard.map(({ back: _back, ...card }) => card)),
+    double: list.mainBoard.filter(isDoubleSided).map(newCard),
     commander: expand(list.commanders),
     tokens: list.tokens.map(newCard)
   }
@@ -103,9 +107,13 @@ export function updateCard(deck: Deck, cardId: string, face: CardFace, pile?: Pi
   return { ...without, [targetPile]: [updated, ...without[targetPile]] }
 }
 
-/** Swaps in a different printing; keeps the current back if the new printing has none. */
+/**
+ * Swaps in a different printing. Double-sided cards keep their current back if the new printing
+ * has none; cards without a custom back (e.g. mainboard copies of double-faced cards) stay that way.
+ */
 export function changeArt(deck: Deck, cardId: string, art: CardFace): Deck {
   const found = findCard(deck, cardId)
   if (!found) return deck
-  return updateCard(deck, cardId, { ...art, back: art.back ?? found.card.back })
+  const back = found.card.back ? (art.back ?? found.card.back) : undefined
+  return updateCard(deck, cardId, { ...art, back })
 }

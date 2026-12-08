@@ -1,5 +1,6 @@
 // Rebuilds card-cache.json from Scryfall bulk data. Run periodically via cron: `npm run build-cache`.
 import fs from 'node:fs/promises'
+import path from 'node:path'
 import type { ScryfallCard } from '@home/shared'
 import { resolveDataPaths } from '../src/config.ts'
 import { getScryfallJson } from '../src/lib/scryfallClient.ts'
@@ -35,6 +36,7 @@ const { cardCache } = resolveDataPaths()
 const cache = await buildCardCache(await downloadBulkCards(), fetchTokenSlowly)
 applyCustomArt(cache, CUSTOM_CARD_ART)
 
+await fs.mkdir(path.dirname(cardCache), { recursive: true })
 const tempFile = `${cardCache}.tmp`
 await fs.writeFile(tempFile, JSON.stringify(cache))
 await fs.rename(tempFile, cardCache)

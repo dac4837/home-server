@@ -27,7 +27,7 @@ interface CustomDeckEntry {
 type CustomDeck = Record<string, CustomDeckEntry>
 
 interface TtsCard {
-  Name: 'Card'
+  Name: 'CardCustom'
   CardID: number
   Nickname: string
   Description?: string
@@ -88,7 +88,7 @@ function toTtsObject(cards: Card[], title: string, position: Transform): TtsObje
   if (cards.length === 1) {
     const card = cards[0]!
     return {
-      Name: 'Card',
+      Name: 'CardCustom',
       CardID: cardId(1),
       Nickname: card.name,
       Description: title,
@@ -103,7 +103,7 @@ function toTtsObject(cards: Card[], title: string, position: Transform): TtsObje
     Nickname: title,
     Description: title,
     ContainedObjects: cards.map((card, index) => ({
-      Name: 'Card',
+      Name: 'CardCustom',
       CardID: cardId(slots[index]!),
       Nickname: card.name,
       Transform: transform(0, 0, false)
@@ -140,6 +140,10 @@ function pileForTitle(title: string): PileId {
 function cardFromTts(card: TtsCard, customDeck: CustomDeck | undefined): Card | null {
   const entry = customDeck?.[String(Math.floor(card.CardID / 100))]
   if (!entry?.FaceURL) return null
+  // A sheet holds many faces and CardID picks the cell; we only model one image per card.
+  if ((entry.NumWidth ?? 1) * (entry.NumHeight ?? 1) > 1) {
+    throw new Error('Decks that use card image sheets are not supported')
+  }
   const back = entry.BackURL && entry.BackURL !== DEFAULT_BACK ? entry.BackURL : undefined
   return newCard({ name: card.Nickname ?? '', front: entry.FaceURL, back })
 }

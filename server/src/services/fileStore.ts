@@ -39,7 +39,8 @@ export function createLocalFileStore(dir: string): FileStore {
       const filePath = resolveInside(dir, name)
       if (!filePath) return null
       try {
-        return (await fs.stat(filePath)).isFile() ? filePath : null
+        // lstat so a symlink pointing outside the directory is never served (list() skips them too)
+        return (await fs.lstat(filePath)).isFile() ? filePath : null
       } catch (err) {
         if (isNotFound(err)) return null
         throw err

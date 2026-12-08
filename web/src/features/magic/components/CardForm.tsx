@@ -100,7 +100,7 @@ export function CardForm({ mode, initial, onSubmit, onCancel }: CardFormProps) {
                   className="land-icon"
                   title={land.name}
                   onClick={() =>
-                    setValues((prev) => ({ ...prev, name: land.name, front: land.front }))
+                    setValues((prev) => ({ ...prev, name: land.name, front: land.front, back: '' }))
                   }
                 >
                   <img src={land.icon} alt={land.name} />

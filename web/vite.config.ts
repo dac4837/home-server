@@ -10,7 +10,8 @@ export default defineConfig({
     port: 3000,
     proxy: {
       '/api': API_TARGET,
-      '/files': API_TARGET
+      // only /files/<name> downloads; /files itself is the React page
+      '^/files/.+': API_TARGET
     }
   }
 })

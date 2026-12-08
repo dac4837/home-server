@@ -13,8 +13,19 @@ export async function searchPrintings(
   signal?: AbortSignal
 ): Promise<ScryfallCard[]> {
   const query = new URLSearchParams({ q: `!"${cardName}" include:extras`, unique: 'prints' })
-  const response = await fetch(`https://api.scryfall.com/cards/search?${query}`, { signal })
-  if (response.status === 404) return []
-  if (!response.ok) throw new Error(`Scryfall search failed (${response.status})`)
-  return ((await response.json()) as { data?: ScryfallCard[] }).data ?? []
+  let url: string | undefined = `https://api.scryfall.com/cards/search?${query}`
+  const printings: ScryfallCard[] = []
+  while (url) {
+    const response = await fetch(url, { signal })
+    if (response.status === 404) return printings
+    if (!response.ok) throw new Error(`Scryfall search failed (${response.status})`)
+    const page = (await response.json()) as {
+      data?: ScryfallCard[]
+      has_more?: boolean
+      next_page?: string
+    }
+    printings.push(...(page.data ?? []))
+    url = page.has_more ? page.next_page : undefined
+  }
+  return printings
 }

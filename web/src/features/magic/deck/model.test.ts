@@ -16,23 +16,24 @@ import {
 const names = (cards: { name: string }[]) => cards.map((c) => c.name)
 
 describe('deckFromList', () => {
-  it('expands quantities and separates double-faced cards', () => {
+  it('expands quantities and keeps double-faced cards in both piles', () => {
     const list: DeckList = {
       commanders: [{ name: 'Atraxa', front: 'atraxa.jpg', quantity: 1 }],
       mainBoard: [
         { name: 'Island', front: 'island.jpg', quantity: 2 },
-        { name: 'Delver', front: 'd1.jpg', back: 'd2.jpg', quantity: 1 }
+        { name: 'Delver', front: 'd1.jpg', back: 'd2.jpg', quantity: 2 }
       ],
       tokens: [{ name: 'Treasure', front: 't.jpg' }]
     }
 
     const deck = deckFromList(list)
 
-    expect(names(deck.mainboard)).toEqual(['Island', 'Island'])
+    expect(names(deck.mainboard)).toEqual(['Island', 'Island', 'Delver', 'Delver'])
+    expect(deck.mainboard.every((card) => card.back === undefined)).toBe(true)
     expect(deck.double).toEqual([expect.objectContaining({ name: 'Delver', back: 'd2.jpg' })])
     expect(names(deck.commander)).toEqual(['Atraxa'])
     expect(names(deck.tokens)).toEqual(['Treasure'])
-    expect(new Set([...deck.mainboard, ...deck.double].map((c) => c.id)).size).toBe(3)
+    expect(new Set([...deck.mainboard, ...deck.double].map((c) => c.id)).size).toBe(5)
   })
 })
 
@@ -93,6 +94,13 @@ describe('editing', () => {
       front: 'c',
       back: 'b'
     })
+  })
+
+  it('does not give a back to cards that have none when changing art', () => {
+    const card = newCard({ name: 'Delver', front: 'a' })
+    const deck = { ...emptyDeck(), mainboard: [card] }
+    const updated = changeArt(deck, card.id, { name: 'Delver', front: 'c', back: 'd' })
+    expect(updated.mainboard[0]).toEqual({ id: card.id, name: 'Delver', front: 'c' })
   })
 
   it('ignores unknown card ids', () => {

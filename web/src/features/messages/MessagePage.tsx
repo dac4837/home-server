@@ -17,6 +17,8 @@ export function MessagePage({ recipient, title, placeholder }: MessagePageProps)
   const [message, setMessage] = useState('')
   const [status, setStatus] = useState<Status>({ kind: 'idle' })
 
+  const sending = status.kind === 'sending'
+
   const submit = async (event: FormEvent) => {
     event.preventDefault()
     setStatus({ kind: 'sending' })
@@ -50,6 +52,7 @@ export function MessagePage({ recipient, title, placeholder }: MessagePageProps)
             className="form-control"
             value={name}
             onChange={(e) => edit(setName)(e.target.value)}
+            disabled={sending}
             required
           />
         </div>
@@ -64,10 +67,11 @@ export function MessagePage({ recipient, title, placeholder }: MessagePageProps)
             value={message}
             placeholder={placeholder}
             onChange={(e) => edit(setMessage)(e.target.value)}
+            disabled={sending}
             required
           />
         </div>
-        <button type="submit" className="btn btn-primary" disabled={status.kind === 'sending'}>
+        <button type="submit" className="btn btn-primary" disabled={sending}>
           Submit
         </button>
       </form>

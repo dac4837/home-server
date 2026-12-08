@@ -23,6 +23,7 @@ describe('toTabletop', () => {
     expect(mainboard).toMatchObject({
       Name: 'DeckCustom',
       Nickname: 'Mainboard',
+      ContainedObjects: [{ Name: 'CardCustom' }, { Name: 'CardCustom' }],
       DeckIDs: [100, 200],
       CustomDeck: {
         1: { FaceURL: 'i.jpg', BackURL: DEFAULT_BACK },
@@ -31,7 +32,7 @@ describe('toTabletop', () => {
       Transform: { posX: 0, rotZ: 180 }
     })
     expect(tokens).toMatchObject({
-      Name: 'Card',
+      Name: 'CardCustom',
       CardID: 100,
       Nickname: 'Treasure',
       Description: 'Tokens',
@@ -85,6 +86,22 @@ describe('fromTabletop', () => {
     expect(deck.tokens).toHaveLength(1)
     expect(deck.double).toHaveLength(1)
     expect(deck.mainboard).toHaveLength(1)
+  })
+
+  it('rejects decks that use image sheets', () => {
+    const sheet = {
+      ObjectStates: [
+        {
+          Name: 'CardCustom',
+          CardID: 102,
+          Nickname: 'Sheet card',
+          CustomDeck: {
+            1: { FaceURL: 'sheet.jpg', BackURL: DEFAULT_BACK, NumWidth: 10, NumHeight: 7 }
+          }
+        }
+      ]
+    }
+    expect(() => fromTabletop(sheet)).toThrow('image sheets')
   })
 
   it('rejects files that are not decks', () => {

@@ -36,4 +36,12 @@ describe('createLocalFileStore', () => {
     expect(await store.locate('folder')).toBeNull()
     expect(await store.locate('../a.txt')).toBeNull()
   })
+  it('does not locate symlinks', async () => {
+    const dir = await makeTempDir()
+    const outside = await makeTempDir()
+    await fs.writeFile(path.join(outside, 'secret.txt'), 'secret')
+    await fs.symlink(path.join(outside, 'secret.txt'), path.join(dir, 'link.txt'))
+
+    expect(await createLocalFileStore(dir).locate('link.txt')).toBeNull()
+  })
 })
