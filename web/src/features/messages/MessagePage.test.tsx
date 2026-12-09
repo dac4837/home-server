@@ -33,6 +33,17 @@ describe('MessagePage', () => {
     expect(screen.getByLabelText('Your name')).toHaveValue('')
   })
 
+  it('locks the form while the message is being sent', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockReturnValue(new Promise(() => {})))
+    renderPage()
+
+    await fillAndSubmit()
+
+    expect(screen.getByLabelText('Your name')).toBeDisabled()
+    expect(screen.getByLabelText('Message')).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Submit' })).toBeDisabled()
+  })
+
   it('shows the server error message', async () => {
     const body = JSON.stringify({ error: 'Please provide a message.' })
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(body, { status: 400 })))

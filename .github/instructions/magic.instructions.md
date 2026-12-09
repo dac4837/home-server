@@ -42,6 +42,8 @@ from Scryfall.
   `CardCustom` object.
 - On import, piles are sorted by keywords in their title (`commander`, `token`, `double`,
   otherwise mainboard). Double-encoded JSON from old clipboard exports is accepted.
+- Files we can't use throw `DeckFormatError`; `MagicPage` shows its message to the user and a
+  generic one for anything else (e.g. invalid JSON).
 
 ## Scryfall
 

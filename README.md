@@ -39,18 +39,22 @@ cp server/.env.example server/.env   # fill in
 cp web/.env.example web/.env         # fill in
 ```
 
+The Azure app registration needs `<site origin>/auth_callback` (e.g. `http://localhost:3000/auth_callback`
+for dev) as a single-page-application redirect URI. That path serves the standalone MSAL bridge page
+`web/auth-bridge.html`, not a React route.
+
 ## Commands
 
-| Command               | What it does                                              |
-| --------------------- | --------------------------------------------------------- |
-| `npm run dev`         | API on :8080 with reload + Vite on :3000 (proxies `/api`) |
-| `npm test`            | Unit tests for every workspace (Vitest)                   |
-| `npm run typecheck`   | `tsc` for every workspace                                 |
-| `npm run lint`        | ESLint                                                    |
-| `npm run build`       | Builds the web app into `web/dist`                        |
-| `npm start`           | Runs the server (serves `web/dist`)                       |
-| `npm run build-cache` | Rebuilds `card-cache.json` from Scryfall bulk data        |
-| `scripts/deploy.sh`   | Pull, install, test and build on the server               |
+| Command               | What it does                                                               |
+| --------------------- | -------------------------------------------------------------------------- |
+| `npm run dev`         | API on :8080 with reload + Vite on :3000 (proxies `/api`, `/files/<name>`) |
+| `npm test`            | Unit tests for every workspace (Vitest)                                    |
+| `npm run typecheck`   | `tsc` for every workspace                                                  |
+| `npm run lint`        | ESLint                                                                     |
+| `npm run build`       | Builds the web app into `web/dist`                                         |
+| `npm start`           | Runs the server (serves `web/dist`)                                        |
+| `npm run build-cache` | Rebuilds `card-cache.json` from Scryfall bulk data                         |
+| `scripts/deploy.sh`   | Pull, install, test and build on the server                                |
 
 ## Data directory
 
