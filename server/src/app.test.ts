@@ -137,6 +137,17 @@ describe('routing', () => {
     expect(res.headers.location).toBe('https://google.com')
   })
 
+  it('serves the MSAL bridge page at /auth_callback without COOP or caching', async () => {
+    const { app, dir } = await setup()
+    await fs.writeFile(path.join(dir, 'web', 'auth-bridge.html'), '<html>bridge</html>')
+
+    const res = await request(app).get('/auth_callback?code=abc')
+
+    expect(res.text).toBe('<html>bridge</html>')
+    expect(res.headers['cross-origin-opener-policy']).toBeUndefined()
+    expect(res.headers['cache-control']).toBe('no-store')
+  })
+
   it('serves the SPA for client routes and JSON 404s for unknown APIs', async () => {
     const { app } = await setup()
     expect((await request(app).get('/magic')).text).toBe('<html>app</html>')

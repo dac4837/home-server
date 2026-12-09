@@ -57,6 +57,21 @@ no trailing commas.
   never read or write it from tests; use temp dirs.
 - `.local-dev/` is the owner's scratch folder (git-ignored). Don't rely on it.
 
+## Scale and code review
+
+Usage is a handful of users, almost never more than one person at a time.
+When reviewing or writing code, weigh findings by that:
+
+- **Don't flag** races between simultaneous requests (e.g. two submissions in the same
+  millisecond, overlapping writes to the same file) or ask for locks, queues, retries, or
+  collision-proof ids and atomic-write schemes to cover them, unless the fix is a trivial
+  one-liner. A rare failure that the user can retry is acceptable.
+- **Do flag** security problems (path traversal, symlinks, auth bypass, leaking private data,
+  unbounded cost on public endpoints), data loss on a normal single-user path, and anything
+  that breaks the old URLs listed below.
+- Skip performance, caching and scalability suggestions; there is one small server and no
+  traffic to optimize for. Keep the code simple over making it robust against load.
+
 ## Don't break
 
 - The secret-santa client (a separate repo, deployed into `data/santa-client/`) calls

@@ -15,6 +15,9 @@ applyTo: 'web/**'
 - `src/api/authorized.ts`: `authorizedRequest` adds the MSAL bearer token and retries once
   with a refreshed token on 401.
 - `src/auth/msal.ts`: the MSAL instance, which `main.tsx` initializes before rendering.
+- `auth-bridge.html` + `src/auth/redirectBridge.ts`: the standalone MSAL v5 redirect bridge. The
+  Microsoft redirect URI is `/auth_callback`; Express serves this page there (without COOP
+  headers, `no-store`) and the Vite dev server rewrites to it. It is not a React route.
 - `src/components/`: small shared UI (`Alert`, `Spinner`, `RequireAuth`).
 
 ## Conventions

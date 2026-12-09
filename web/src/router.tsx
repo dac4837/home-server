@@ -4,7 +4,6 @@ import { FilesPage } from './features/files/FilesPage.tsx'
 import { MagicPage } from './features/magic/MagicPage.tsx'
 import { MessagePage } from './features/messages/MessagePage.tsx'
 import { UploadPage } from './features/upload/UploadPage.tsx'
-import { AuthCallbackPage } from './pages/AuthCallbackPage.tsx'
 import { HomePage } from './pages/HomePage.tsx'
 import { LogoutPage } from './pages/LogoutPage.tsx'
 
@@ -30,6 +29,5 @@ export const router = createBrowserRouter([
       />
     )
   },
-  { path: '/auth_callback', element: <AuthCallbackPage /> },
   { path: '/logout', element: <LogoutPage /> }
 ])

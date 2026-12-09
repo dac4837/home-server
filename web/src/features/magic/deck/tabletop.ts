@@ -2,6 +2,9 @@ import { PILES, emptyDeck, newCard, type Card, type Deck, type PileId } from './
 
 // Conversion between the editor's Deck and Tabletop Simulator saved-object JSON.
 
+/** A deck file we can't use; the message is safe to show to the user. */
+export class DeckFormatError extends Error {}
+
 export const DEFAULT_BACK = 'https://i.imgur.com/Hg8CwwU.jpeg'
 
 interface Transform {
@@ -142,7 +145,7 @@ function cardFromTts(card: TtsCard, customDeck: CustomDeck | undefined): Card | 
   if (!entry?.FaceURL) return null
   // A sheet holds many faces and CardID picks the cell; we only model one image per card.
   if ((entry.NumWidth ?? 1) * (entry.NumHeight ?? 1) > 1) {
-    throw new Error('Decks that use card image sheets are not supported')
+    throw new DeckFormatError('Decks that use card image sheets are not supported')
   }
   const back = entry.BackURL && entry.BackURL !== DEFAULT_BACK ? entry.BackURL : undefined
   return newCard({ name: card.Nickname ?? '', front: entry.FaceURL, back })
@@ -152,7 +155,7 @@ function parseSave(json: unknown): TtsSave {
   // older exports from "Copy to Clipboard" were JSON-encoded twice
   const value = typeof json === 'string' ? (JSON.parse(json) as unknown) : json
   const objects = (value as Partial<TtsSave> | null)?.ObjectStates
-  if (!Array.isArray(objects)) throw new Error('Not a Tabletop Simulator deck file')
+  if (!Array.isArray(objects)) throw new DeckFormatError('Not a Tabletop Simulator deck file')
   return { ObjectStates: objects }
 }
 

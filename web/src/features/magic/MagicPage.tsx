@@ -8,6 +8,7 @@ import { DeckFileForm } from './components/DeckFileForm.tsx'
 import { PhotoUploadForm } from './components/PhotoUploadForm.tsx'
 import { SourceSelector, type DeckSource } from './components/SourceSelector.tsx'
 import { deckFromList, type Deck } from './deck/model.ts'
+import { DeckFormatError } from './deck/tabletop.ts'
 import { readDeckFile } from './deckFile.ts'
 import { deckFromPhotos } from './magicApi.ts'
 
@@ -52,7 +53,8 @@ export function MagicPage() {
       setNotice({ variant: 'success', text: `Loaded deck from ${file.name}` })
     } catch (err) {
       console.error('Deck file error', err)
-      setNotice({ variant: 'danger', text: 'Failed to read deck file' })
+      const text = err instanceof DeckFormatError ? err.message : 'Failed to read deck file'
+      setNotice({ variant: 'danger', text })
     }
   }
 

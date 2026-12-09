@@ -12,6 +12,7 @@ const msalConfig: Configuration = {
   auth: {
     clientId: CLIENT_ID,
     authority: 'https://login.microsoftonline.com/consumers',
+    // served by the standalone bridge page (auth-bridge.html), not the React app
     redirectUri: `${window.location.origin}/auth_callback`,
     postLogoutRedirectUri: `${window.location.origin}/`
   },
