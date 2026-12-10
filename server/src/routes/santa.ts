@@ -1,6 +1,11 @@
 import { Router } from 'express'
 import { badRequest, notFound } from '../lib/httpError.ts'
-import { InvalidElfStateError, isValidElfId, type SantaStore } from '../services/santaStore.ts'
+import {
+  InvalidElfStateError,
+  isValidElfId,
+  parseWishList,
+  type SantaStore
+} from '../services/santaStore.ts'
 
 /** API used by the secret-santa client (paths are fixed by that app). */
 export function santaRouter(store: SantaStore): Router {
@@ -29,8 +34,9 @@ export function santaRouter(store: SantaStore): Router {
   })
 
   router.put('/elfList/:elfId', async (req, res) => {
-    if (!Array.isArray(req.body)) throw badRequest('List must be an array')
-    const saved = await store.saveList(req.params.elfId, req.body)
+    const list = parseWishList(req.body)
+    if (!list) throw badRequest('Invalid list')
+    const saved = await store.saveList(req.params.elfId, list)
     if (!saved) throw notFound('elf not found')
     res.end()
   })
