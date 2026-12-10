@@ -1,0 +1,72 @@
+.spinner-page {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 50vh;
+}
+
+.spinner-overlay {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background-color: rgb(255 255 255 / 80%);
+  z-index: 9999;
+}
+
+.card-thumb {
+  width: 50px;
+  height: 70px;
+  cursor: zoom-in;
+}
+
+.card-thumb-preview {
+  position: absolute;
+  top: -10px;
+  left: 60px;
+  width: 300px;
+  z-index: 1000;
+  pointer-events: none;
+}
+
+.deck-side-panel {
+  width: 360px;
+  align-self: flex-start;
+  position: sticky;
+  top: 1rem;
+  max-height: 90vh;
+  overflow-y: auto;
+}
+
+.art-option {
+  border: 1px solid #ccc;
+  border-radius: 4px;
+  overflow: hidden;
+  padding: 0;
+  background: none;
+  transition: transform 0.2s;
+}
+
+.art-option:hover {
+  transform: scale(1.05);
+}
+
+.art-option img {
+  width: 100%;
+  display: block;
+}
+
+.land-icon {
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: none;
+  background: none;
+}
+
+.land-icon img {
+  width: 100%;
+  height: 100%;
+}

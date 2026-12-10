@@ -1,0 +1,67 @@
+---
+applyTo: 'web/src/features/magic/**,server/src/services/card*.ts,server/src/services/deckBuilder.ts,server/src/routes/magic.ts,server/scripts/**,shared/src/**'
+---
+
+# Magic: The Gathering deck tools
+
+The `/magic` page builds deck files for the game Tabletop Simulator (TTS). Card images come
+from Scryfall.
+
+## Data flow
+
+1. **Server:** the AI reads photos and returns card titles (`cardRecognizer.ts`, Gemini).
+   Repeated names become quantities (`countCardNames`). `buildDeck` resolves each name through
+   `cardCatalog.ts` and returns a `DeckList` (`shared/src/api.ts`). Names it can't find are
+   reported in `message`; they don't fail the request.
+2. **Web:** `deckFromList()` turns the `DeckList` into the editor's `Deck`
+   (`deck/model.ts`): `Record<PileId, Card[]>`, where every physical copy is its own `Card`
+   with a UUID.
+3. Edits are **pure, immutable functions** in `deck/model.ts` (`addCards`, `updateCard`,
+   `removeCard`, `changeArt`). Components never touch TTS JSON.
+4. TTS JSON exists only at the edges: `toTabletop()` on export and `fromTabletop()` on import
+   (`deck/tabletop.ts`).
+
+## Deck rules (unit tested; keep `deckFromList` and `addCards` consistent)
+
+- Piles: `mainboard`, `commander`, `tokens`, `double` (double-sided cards).
+- **Double-faced cards:** every copy goes in the mainboard _without_ a back, so it shows the
+  standard card back and shuffles normally. One extra copy _with_ its back goes in the `double`
+  pile, so it can be flipped in play.
+- `changeArt` keeps a card's current back if the new printing has none. A card without a back
+  (such as the mainboard copy of a double-faced card) never gains one.
+
+## TTS format (`deck/tabletop.ts`)
+
+- Card objects are `Name: 'CardCustom'`; piles are `Name: 'DeckCustom'`.
+- CustomDeck key `n` corresponds to `CardID` `n * 100`. Every card gets its own 1x1 image
+  entry. Decks that use image sheets (`NumWidth * NumHeight > 1`) are rejected on import.
+- Cards without a custom back use `DEFAULT_BACK` (an imgur URL); on import, that URL means "no
+  back".
+- Export layout, left to right with 2.2 spacing: mainboard (face down), double, commander,
+  tokens (face up). Empty piles are skipped, and a one-card pile is exported as a single
+  `CardCustom` object.
+- On import, piles are sorted by keywords in their title (`commander`, `token`, `double`,
+  otherwise mainboard). Double-encoded JSON from old clipboard exports is accepted.
+- Files we can't use throw `DeckFormatError`; `MagicPage` shows its message to the user and a
+  generic one for anything else (e.g. invalid JSON).
+
+## Scryfall
+
+- **Server lookups:** first `data/card-cache.json`, keyed by card name and looked up without
+  regard to case. It is reloaded when the file's modification time changes and is built
+  periodically (cron) by `npm run build-cache` from Scryfall bulk data. Preferred printings are set in
+  `server/scripts/customCardArt.ts`, and `Front // Back` cards are also indexed by each face
+  name. On a miss, the server falls back to Scryfall's fuzzy `/cards/named` search via
+  `lib/scryfallClient.ts`, which sends the User-Agent header Scryfall requires.
+- **Web art picker:** queries `/cards/search` directly, following `next_page` until
+  `has_more` is false.
+- Use `getCardImages(card, size)` from `@home/shared` for front/back URLs. Double-faced cards
+  keep their images on `card_faces`; split cards have faces but a single image on
+  `image_uris`. `thumbnailUrl()` swaps `/large/` for `/small/`.
+
+## AI photos
+
+- The model and prompt come from `.env` (`AI_MODEL_NAME` and `AI_PROMPT`, both required when
+  `GEMINI_API_KEY` is set). The response is forced to a JSON array of strings.
+- Up to `MAX_DECK_PHOTOS` images (shared limit) are held in memory; nothing is written to disk.
+- The endpoint is public but rate-limited, because each call costs money.
