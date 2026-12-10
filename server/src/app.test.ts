@@ -130,6 +130,34 @@ describe('uploads', () => {
 })
 
 describe('routing', () => {
+  it('requests no indexing or link following for all responses', async () => {
+    const { app, dir } = await setup()
+    await fs.mkdir(path.join(dir, 'public'))
+    await fs.writeFile(path.join(dir, 'public', 'photo.jpg'), 'image')
+    await fs.mkdir(path.join(dir, 'santa'))
+    await fs.writeFile(path.join(dir, 'santa', 'index.html'), '<html>santa</html>')
+
+    for (const [url, status] of [
+      ['/magic', 200],
+      ['/santa/example', 200],
+      ['/files/photo.jpg', 200],
+      ['/health', 200],
+      ['/google', 302],
+      ['/api/nope', 404]
+    ] as const) {
+      const res = await request(app).get(url)
+      expect(res.status).toBe(status)
+      expect(res.headers['x-robots-tag']).toBe('noindex, nofollow')
+    }
+
+    const invalidJson = await request(app)
+      .post('/api/messages/james')
+      .set('Content-Type', 'application/json')
+      .send('{')
+    expect(invalidJson.status).toBe(400)
+    expect(invalidJson.headers['x-robots-tag']).toBe('noindex, nofollow')
+  })
+
   it('follows custom redirects', async () => {
     const { app } = await setup()
     const res = await request(app).get('/google')

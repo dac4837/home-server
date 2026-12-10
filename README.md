@@ -43,6 +43,11 @@ The Azure app registration needs `<site origin>/auth_callback` (e.g. `http://loc
 for dev) as a single-page-application redirect URI. That path serves the standalone MSAL bridge page
 `web/auth-bridge.html`, not a React route.
 
+The server sends `X-Robots-Tag: noindex, nofollow` on all responses, and the web app includes
+the equivalent robots meta tag. `robots.txt` allows crawling so search engines can see these
+directives. They are requests to crawlers, not access controls; public content remains accessible
+and crawlers may ignore them.
+
 ## Commands
 
 | Command               | What it does                                                               |

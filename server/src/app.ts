@@ -36,6 +36,11 @@ export function createApp(deps: AppDependencies): express.Express {
   const app = express()
   app.set('trust proxy', deps.trustProxy)
 
+  app.use((_req, res, next) => {
+    res.setHeader('X-Robots-Tag', 'noindex, nofollow')
+    next()
+  })
+
   // CSP is off because the secret-santa build relies on an inline runtime script.
   app.use(helmet({ contentSecurityPolicy: false }))
   app.use(express.json())
