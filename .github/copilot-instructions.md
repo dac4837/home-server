@@ -88,8 +88,6 @@ When reviewing or writing code, weigh findings by that:
 
 - Files: folders, upload, delete, disk-space display, maybe S3/SFTP. Extend the `FileStore`
   interface in `server/src/services/fileStore.ts`.
-- Magic: a "paste a deck list" tab that parses quantities, set codes and `Front // Back` names,
-  feeding `buildDeck(CardRequest[])` in `server/src/services/deckBuilder.ts`.
 - Messages: more recipients (`/hi<name>`) and audio recordings.
 - Upload: require login and show free space.
 - Removed on purpose: tappedout deck scraping, and the old nested-directory support in

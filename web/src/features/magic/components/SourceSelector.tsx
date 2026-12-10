@@ -1,6 +1,7 @@
-export type DeckSource = 'photos' | 'file'
+export type DeckSource = 'list' | 'photos' | 'file'
 
 const SOURCES: { id: DeckSource; label: string }[] = [
+  { id: 'list', label: 'A deck list' },
   { id: 'photos', label: 'Photos of my cards' },
   { id: 'file', label: 'An existing deck file' }
 ]

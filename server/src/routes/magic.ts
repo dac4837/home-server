@@ -1,14 +1,16 @@
 import { Router, type RequestHandler } from 'express'
 import multer from 'multer'
-import type { PhotoDeckResponse } from '@home/shared'
+import type { DeckListRequest, DeckListResponse, PhotoDeckResponse } from '@home/shared'
 import { settings } from '../config.ts'
 import { HttpError, badRequest } from '../lib/httpError.ts'
 import { getImageMimeType } from '../lib/images.ts'
 import type { CardCatalog } from '../services/cardCatalog.ts'
 import type { CardRecognizer, ImageInput } from '../services/cardRecognizer.ts'
-import { buildDeck, countCardNames } from '../services/deckBuilder.ts'
+import { buildDeck, countCardNames, notFoundMessage } from '../services/deckBuilder.ts'
+import { parseDeckList } from '../services/deckListParser.ts'
 
 const { maxCount, maxFileBytes } = settings.magicPhotos
+const { maxCards } = settings.deckList
 
 function toImageInputs(files: Express.Multer.File[]): ImageInput[] {
   return files.map((file) => {
@@ -22,7 +24,7 @@ function toImageInputs(files: Express.Multer.File[]): ImageInput[] {
 export function magicRouter(
   catalog: CardCatalog,
   recognizer: CardRecognizer | null,
-  limiter: RequestHandler
+  limiters: { photos: RequestHandler; lists: RequestHandler }
 ): Router {
   const upload = multer({
     storage: multer.memoryStorage(),
@@ -31,23 +33,48 @@ export function magicRouter(
 
   const router = Router()
 
-  router.post('/deck-from-photos', limiter, upload.array('photos', maxCount), async (req, res) => {
-    if (!recognizer) throw new HttpError(503, 'Photo recognition is not configured')
+  router.post(
+    '/deck-from-photos',
+    limiters.photos,
+    upload.array('photos', maxCount),
+    async (req, res) => {
+      if (!recognizer) throw new HttpError(503, 'Photo recognition is not configured')
 
-    const files = (req.files ?? []) as Express.Multer.File[]
-    if (!files.length) throw badRequest('No photos uploaded')
+      const files = (req.files ?? []) as Express.Multer.File[]
+      if (!files.length) throw badRequest('No photos uploaded')
 
-    const { titles, warning } = await recognizer.recognize(toImageInputs(files))
-    const { deck, notFound } = await buildDeck(countCardNames(titles), catalog)
+      const { titles, warning } = await recognizer.recognize(toImageInputs(files))
+      const { deck, notFound } = await buildDeck(
+        { mainBoard: countCardNames(titles), sideBoard: [] },
+        catalog
+      )
 
-    const messages = [warning]
-    if (notFound.length) messages.push(`Could not find: ${notFound.join(', ')}.`)
-
-    const body: PhotoDeckResponse = {
-      cards: titles,
-      message: messages.filter(Boolean).join(' '),
-      deck
+      const body: PhotoDeckResponse = {
+        cards: titles,
+        message: [warning, notFoundMessage(notFound)].filter(Boolean).join(' '),
+        deck
+      }
+      res.json(body)
     }
+  )
+
+  router.post('/deck-from-list', limiters.lists, async (req, res) => {
+    const { list } = (req.body ?? {}) as Partial<DeckListRequest>
+    if (typeof list !== 'string' || !list.trim()) throw badRequest('Paste a deck list')
+
+    const request = parseDeckList(list)
+    const cardCount = request.mainBoard.length + request.sideBoard.length
+    if (!cardCount) {
+      throw badRequest(
+        'No cards found. Each card line should start with a quantity, e.g. "4 Shock".'
+      )
+    }
+    if (cardCount > maxCards) {
+      throw badRequest(`Deck lists can have at most ${maxCards} different cards`)
+    }
+
+    const { deck, notFound } = await buildDeck(request, catalog)
+    const body: DeckListResponse = { message: notFoundMessage(notFound), deck }
     res.json(body)
   })
 

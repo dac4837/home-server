@@ -21,6 +21,7 @@ export interface DeckCard extends CardMetadata {
 export interface DeckList {
   commanders: DeckCard[]
   mainBoard: DeckCard[]
+  sideBoard: DeckCard[]
   tokens: Token[]
 }
 
@@ -28,6 +29,17 @@ export interface PhotoDeckResponse {
   /** Card titles the AI read from the photos. */
   cards: string[]
   /** Warnings worth showing the user (e.g. truncated AI output, unknown cards). */
+  message: string
+  deck: DeckList | null
+}
+
+export interface DeckListRequest {
+  /** A deck list pasted from a deck-building site: one "4 Shock" line per card. */
+  list: string
+}
+
+export interface DeckListResponse {
+  /** Warnings worth showing the user (e.g. unknown cards). */
   message: string
   deck: DeckList | null
 }

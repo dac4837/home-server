@@ -59,7 +59,8 @@ const EXPORT_LAYOUT: readonly { pile: PileId; faceUp: boolean }[] = [
   { pile: 'mainboard', faceUp: false },
   { pile: 'double', faceUp: true },
   { pile: 'commander', faceUp: true },
-  { pile: 'tokens', faceUp: true }
+  { pile: 'tokens', faceUp: true },
+  { pile: 'sideboard', faceUp: false }
 ]
 
 const PILE_SPACING = 2.2
@@ -136,7 +137,9 @@ function pileForTitle(title: string): PileId {
   const normalized = title.toLowerCase()
   if (normalized.includes('commander')) return 'commander'
   if (normalized.includes('token')) return 'tokens'
+  // before "sideboard": our "Double-sided Cards" title also contains "side"
   if (normalized.includes('double')) return 'double'
+  if (normalized.includes('sideboard')) return 'sideboard'
   return 'mainboard'
 }
 

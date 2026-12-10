@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { PILES, type PileId } from '../deck/model.ts'
+import { PILES, isMainboardOrSideboard, type PileId } from '../deck/model.ts'
 import { BASIC_LANDS } from './basicLands.ts'
 
 export interface CardFormValues {
@@ -45,7 +45,8 @@ export function CardForm({ mode, initial, onSubmit, onCancel }: CardFormProps) {
     })
   }
 
-  const addsDoubleSidedCopy = mode === 'add' && values.pile === 'mainboard' && values.back.trim()
+  const addsDoubleSidedCopy =
+    mode === 'add' && isMainboardOrSideboard(values.pile) && values.back.trim()
 
   return (
     <form onSubmit={submit} className="card p-3">

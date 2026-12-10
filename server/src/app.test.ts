@@ -1,6 +1,6 @@
 import fs from 'node:fs/promises'
 import path from 'node:path'
-import type { RequestHandler } from 'express'
+import type { Express, RequestHandler } from 'express'
 import request from 'supertest'
 import { describe, expect, it, vi } from 'vitest'
 import { createApp, type AppDependencies } from './app.ts'
@@ -114,6 +114,44 @@ describe('magic photos', () => {
       .attach('photos', Buffer.from('x'), 'notes.txt')
     expect(res.status).toBe(400)
     expect(recognizer.recognize).not.toHaveBeenCalled()
+  })
+})
+
+describe('magic deck lists', () => {
+  const post = (app: Express, body: object) =>
+    request(app).post('/api/magic/deck-from-list').send(body)
+
+  it('builds a deck with a sideboard and reports unknown cards', async () => {
+    const { app } = await setup({
+      catalog: {
+        lookup: async (name) => (name === 'Notacard' ? null : { name, front: `${name}.jpg` })
+      }
+    })
+
+    const res = await post(app, {
+      list: 'Deck\n4x Shock (M21) 159\n1 Notacard\n\nSideboard\n2 Negate'
+    })
+
+    expect(res.status).toBe(200)
+    expect(res.body.deck.mainBoard).toEqual([{ name: 'Shock', front: 'Shock.jpg', quantity: 4 }])
+    expect(res.body.deck.sideBoard).toEqual([{ name: 'Negate', front: 'Negate.jpg', quantity: 2 }])
+    expect(res.body.message).toBe('Could not find: Notacard.')
+  })
+
+  it('rejects missing, empty and oversized lists', async () => {
+    const { app } = await setup()
+
+    expect((await post(app, {})).status).toBe(400)
+    expect((await post(app, { list: '   ' })).status).toBe(400)
+
+    const noCards = await post(app, { list: 'Deck\nSideboard' })
+    expect(noCards.status).toBe(400)
+    expect(noCards.body.error).toContain('start with a quantity')
+
+    const tooMany = Array.from({ length: 251 }, (_, i) => `1 Card ${i}`).join('\n')
+    const oversized = await post(app, { list: tooMany })
+    expect(oversized.status).toBe(400)
+    expect(oversized.body.error).toContain('at most 250')
   })
 })
 

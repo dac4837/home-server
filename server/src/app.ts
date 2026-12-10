@@ -54,7 +54,10 @@ export function createApp(deps: AppDependencies): express.Express {
   app.use('/api/messages', messagesRouter(deps.messages, hourlyRateLimit(limits.messages)))
   app.use(
     '/api/magic',
-    magicRouter(deps.catalog, deps.recognizer, hourlyRateLimit(limits.aiPhotos))
+    magicRouter(deps.catalog, deps.recognizer, {
+      photos: hourlyRateLimit(limits.aiPhotos),
+      lists: hourlyRateLimit(limits.deckLists)
+    })
   )
   app.use('/files', publicFilesRouter(deps.publicFiles))
   app.use(santaRouter(deps.santa))

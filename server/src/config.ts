@@ -12,13 +12,15 @@ const MB = 1024 * 1024
 export const settings = {
   uploads: { maxFileBytes: 100 * MB },
   magicPhotos: { maxCount: MAX_DECK_PHOTOS, maxFileBytes: 20 * MB },
+  /** Each distinct card name may cost a Scryfall request. */
+  deckList: { maxCards: 250 },
   messages: {
     nameLength: { min: 2, max: 100 },
     messageLength: { min: 5, max: 10_000 }
   },
   santa: { maxItems: 100, maxIdLength: 64, maxTextLength: 2000 },
   /** Per-IP limits for the public endpoints that write to disk or cost money. */
-  rateLimitsPerHour: { messages: 20, uploads: 30, aiPhotos: 30 },
+  rateLimitsPerHour: { messages: 20, uploads: 30, aiPhotos: 30, deckLists: 60 },
   /** Used when the matching AI_* variable is not set. */
   aiDefaults: { temperature: 1, topP: 0.95, maxOutputTokens: 5000 }
 } as const

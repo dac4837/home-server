@@ -40,6 +40,28 @@ describe('toTabletop', () => {
     })
   })
 
+  it('exports the sideboard as its own face-down pile on the right', () => {
+    const deck: Deck = {
+      ...emptyDeck(),
+      mainboard: [newCard({ name: 'Island', front: 'i.jpg' })],
+      sideboard: [
+        newCard({ name: 'Negate', front: 'n.jpg' }),
+        newCard({ name: 'Duress', front: 'd.jpg' })
+      ],
+      commander: [newCard({ name: 'Atraxa', front: 'a.jpg' })]
+    }
+
+    const objects = toTabletop(deck).ObjectStates
+
+    expect(objects.map((object) => object.Nickname)).toEqual(['Island', 'Atraxa', 'Sideboard'])
+    expect(objects[2]).toMatchObject({
+      Name: 'DeckCustom',
+      Description: 'Sideboard',
+      CustomDeck: { 1: { BackURL: DEFAULT_BACK }, 2: { BackURL: DEFAULT_BACK } },
+      Transform: { posX: 4.4, rotZ: 180 }
+    })
+  })
+
   it('keeps custom backs for double-sided cards', () => {
     const deck = { ...emptyDeck(), double: [newCard({ name: 'Delver', front: 'a', back: 'b' })] }
     expect(toTabletop(deck).ObjectStates[0]).toMatchObject({
@@ -52,6 +74,7 @@ describe('fromTabletop', () => {
   it('round-trips a deck', () => {
     const deck: Deck = {
       mainboard: [newCard({ name: 'Island', front: 'i' }), newCard({ name: 'Swamp', front: 's' })],
+      sideboard: [newCard({ name: 'Negate', front: 'n' })],
       commander: [newCard({ name: 'Atraxa', front: 'a' })],
       tokens: [],
       double: [newCard({ name: 'Delver', front: 'd1', back: 'd2' })]
@@ -78,13 +101,15 @@ describe('fromTabletop', () => {
       ObjectStates: [
         card('My Commanders'),
         card('Tokens 2'),
-        card('Double sided'),
-        card('Sideboard')
+        card('Double-sided Cards'),
+        card('My Sideboard'),
+        card('Deck')
       ]
     })
     expect(deck.commander).toHaveLength(1)
     expect(deck.tokens).toHaveLength(1)
     expect(deck.double).toHaveLength(1)
+    expect(deck.sideboard).toHaveLength(1)
     expect(deck.mainboard).toHaveLength(1)
   })
 

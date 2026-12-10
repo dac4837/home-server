@@ -9,10 +9,12 @@ from Scryfall.
 
 ## Data flow
 
-1. **Server:** the AI reads photos and returns card titles (`cardRecognizer.ts`, Gemini).
-   Repeated names become quantities (`countCardNames`). `buildDeck` resolves each name through
-   `cardCatalog.ts` and returns a `DeckList` (`shared/src/api.ts`). Names it can't find are
-   reported in `message`; they don't fail the request.
+1. **Server:** card names come from a pasted deck list (`parseDeckList` in
+   `deckListParser.ts`) or from photos, which the AI reads into card titles
+   (`cardRecognizer.ts`, Gemini; repeated names become quantities with `countCardNames`).
+   `buildDeck` resolves each name through `cardCatalog.ts` and returns a `DeckList`
+   (`shared/src/api.ts`) with the mainboard, sideboard and their tokens. Photos only fill the
+   mainboard. Names it can't find are reported in `message`; they don't fail the request.
 2. **Web:** `deckFromList()` turns the `DeckList` into the editor's `Deck`
    (`deck/model.ts`): `Record<PileId, Card[]>`, where every physical copy is its own `Card`
    with a UUID.
@@ -23,10 +25,10 @@ from Scryfall.
 
 ## Deck rules (unit tested; keep `deckFromList` and `addCards` consistent)
 
-- Piles: `mainboard`, `commander`, `tokens`, `double` (double-sided cards).
-- **Double-faced cards:** every copy goes in the mainboard _without_ a back, so it shows the
-  standard card back and shuffles normally. One extra copy _with_ its back goes in the `double`
-  pile, so it can be flipped in play.
+- Piles: `mainboard`, `sideboard`, `commander`, `tokens`, `double` (double-sided cards).
+- **Double-faced cards:** every copy in the mainboard or sideboard (`isMainboardOrSideboard`)
+  goes in _without_ a back, so it shows the standard card back and shuffles normally. One extra
+  copy _with_ its back goes in the `double` pile, so it can be flipped in play.
 - `changeArt` keeps a card's current back if the new printing has none. A card without a back
   (such as the mainboard copy of a double-faced card) never gains one.
 
@@ -38,10 +40,10 @@ from Scryfall.
 - Cards without a custom back use `DEFAULT_BACK` (an imgur URL); on import, that URL means "no
   back".
 - Export layout, left to right with 2.2 spacing: mainboard (face down), double, commander,
-  tokens (face up). Empty piles are skipped, and a one-card pile is exported as a single
-  `CardCustom` object.
+  tokens (face up), sideboard (face down). Empty piles are skipped, and a one-card pile is
+  exported as a single `CardCustom` object.
 - On import, piles are sorted by keywords in their title (`commander`, `token`, `double`,
-  otherwise mainboard). Double-encoded JSON from old clipboard exports is accepted.
+  `sideboard`, otherwise mainboard). Double-encoded JSON from old clipboard exports is accepted.
 - Files we can't use throw `DeckFormatError`; `MagicPage` shows its message to the user and a
   generic one for anything else (e.g. invalid JSON).
 
@@ -58,6 +60,19 @@ from Scryfall.
 - Use `getCardImages(card, size)` from `@home/shared` for front/back URLs. Double-faced cards
   keep their images on `card_faces`; split cards have faces but a single image on
   `image_uris`. `thumbnailUrl()` swaps `/large/` for `/small/`.
+
+## Deck lists
+
+- One parser reads lists from every supported site (TappedOut, Wizards/MTG Arena, Moxfield,
+  MTGGoldfish, mtg.wtf, Archidekt) without asking which one. A card line starts with a
+  quantity (`4` or `4x`); any other line is a section header, and a header containing
+  "sideboard" starts the sideboard. With no header, a blank line after the first cards starts
+  the sideboard (MTGGoldfish). Archidekt tags a card `[Sideboard,...]` instead.
+- Set codes, collector numbers, foil markers and `[...]` tags are dropped; quantities of
+  repeated names are added up. Names are otherwise kept as written: Scryfall's fuzzy search
+  handles typos and `Front` vs `Front // Back`, and the deck uses the name Scryfall returns.
+- The endpoint is public and rate-limited, and accepts at most `settings.deckList.maxCards`
+  different names because each cache miss is a Scryfall request.
 
 ## AI photos
 
