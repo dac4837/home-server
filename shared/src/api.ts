@@ -39,6 +39,8 @@ export interface DeckListRequest {
 }
 
 export interface DeckListResponse {
+  /** The deck's title, when the pasted list included one. */
+  name?: string
   /** Warnings worth showing the user (e.g. unknown cards). */
   message: string
   deck: DeckList | null

@@ -74,7 +74,7 @@ export function magicRouter(
     }
 
     const { deck, notFound } = await buildDeck(request, catalog)
-    const body: DeckListResponse = { message: notFoundMessage(notFound), deck }
+    const body: DeckListResponse = { name: request.name, message: notFoundMessage(notFound), deck }
     res.json(body)
   })
 

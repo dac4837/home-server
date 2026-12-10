@@ -132,4 +132,23 @@ describe('parseDeckList', () => {
   it('ignores lines without a quantity and zero quantities', () => {
     expect(parseDeckList('Island\nSol Ring\n0 Negate')).toEqual({ mainBoard: [], sideBoard: [] })
   })
+
+  it('reads the deck name from TappedOut and mtg.wtf lists', () => {
+    const tappedOut = parseDeckList(FORMATS.tappedout!.join('\n'))
+    expect(tappedOut.name).toBe('Challenger Deck 2021: Mono-Red Aggro')
+
+    const wtf = parseDeckList(FORMATS['mtg-wtf']!.join('\n'))
+    expect(wtf.name).toBe('Mono-Red Aggro - Challenger Decks 2021 Challenger Deck')
+  })
+
+  it('has no name when the list has none, and keeps the first name', () => {
+    expect(parseDeckList(FORMATS.wizards!.join('\n')).name).toBeUndefined()
+    expect(parseDeckList('Name First\nName Second\n1 Shock').name).toBe('First')
+  })
+
+  it('does not treat the name line as a sideboard marker', () => {
+    const { mainBoard, sideBoard } = parseDeckList('Name My Sideboard Deck\n1 Shock')
+    expect(mainBoard).toHaveLength(1)
+    expect(sideBoard).toEqual([])
+  })
 })

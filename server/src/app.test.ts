@@ -129,13 +129,14 @@ describe('magic deck lists', () => {
     })
 
     const res = await post(app, {
-      list: 'Deck\n4x Shock (M21) 159\n1 Notacard\n\nSideboard\n2 Negate'
+      list: 'Name My Burn Deck\nDeck\n4x Shock (M21) 159\n1 Notacard\n\nSideboard\n2 Negate'
     })
 
     expect(res.status).toBe(200)
     expect(res.body.deck.mainBoard).toEqual([{ name: 'Shock', front: 'Shock.jpg', quantity: 4 }])
     expect(res.body.deck.sideBoard).toEqual([{ name: 'Negate', front: 'Negate.jpg', quantity: 2 }])
     expect(res.body.message).toBe('Could not find: Notacard.')
+    expect(res.body.name).toBe('My Burn Deck')
   })
 
   it('rejects missing, empty and oversized lists', async () => {

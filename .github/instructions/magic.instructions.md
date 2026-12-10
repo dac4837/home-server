@@ -44,6 +44,10 @@ from Scryfall.
   exported as a single `CardCustom` object.
 - On import, piles are sorted by keywords in their title (`commander`, `token`, `double`,
   `sideboard`, otherwise mainboard). Double-encoded JSON from old clipboard exports is accepted.
+- **Deck name:** an optional field shown once a deck is loaded. It is the downloaded file's
+  name (`exportFileName` in `deckFile.ts`, which strips characters invalid in file names), and
+  without one the file is `deck-<timestamp>.json`. It starts from the list's title or the
+  uploaded file's name.
 - Files we can't use throw `DeckFormatError`; `MagicPage` shows its message to the user and a
   generic one for anything else (e.g. invalid JSON).
 
@@ -71,6 +75,8 @@ from Scryfall.
 - Set codes, collector numbers, foil markers and `[...]` tags are dropped; quantities of
   repeated names are added up. Names are otherwise kept as written: Scryfall's fuzzy search
   handles typos and `Front` vs `Front // Back`, and the deck uses the name Scryfall returns.
+- A title line (TappedOut's `Name ...`, mtg.wtf's `// NAME: ...`) is returned as `name` and
+  pre-fills the deck name on the page.
 - The endpoint is public and rate-limited, and accepts at most `settings.deckList.maxCards`
   different names because each cache miss is a Scryfall request.
 

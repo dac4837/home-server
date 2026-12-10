@@ -6,6 +6,9 @@ import type { CardRequest, DeckRequest } from './deckBuilder.ts'
 
 const CARD_LINE = /^(\d+)x?\s+(.+)$/i
 
+/** The deck's title: "Name Mono-Red Aggro" (TappedOut) or "// NAME: Mono-Red Aggro" (mtg.wtf). */
+const NAME_LINE = /^(?:\/\/\s*)?name:?\s+(.+)$/i
+
 /** Archidekt marks sideboard cards with a category tag, e.g. "[Sideboard,Removal]". */
 const SIDEBOARD_TAG = /\[[^\]]*sideboard[^\]]*\]/i
 
@@ -16,18 +19,24 @@ const PRINTING_DETAILS = [
   /\s\([A-Z0-9]+\)(\s+\S+)?\s*$/i // set code and collector number: (ZNR) 133, (plst) ELD-120
 ]
 
-type Board = keyof DeckRequest
+type Board = 'mainBoard' | 'sideBoard'
+
+export interface ParsedDeckList extends DeckRequest {
+  /** The deck's title, when the list has one. */
+  name?: string
+}
 
 /**
  * Parses a pasted deck list into card names and quantities. Sideboard cards follow a header
  * containing "sideboard" or, in MTGGoldfish lists (no headers), the first blank line after the
  * main deck. Repeated names in a board are combined.
  */
-export function parseDeckList(text: string): DeckRequest {
+export function parseDeckList(text: string): ParsedDeckList {
   const boards: Record<Board, Map<string, CardRequest>> = {
     mainBoard: new Map(),
     sideBoard: new Map()
   }
+  let deckName: string | undefined
   let board: Board = 'mainBoard'
   let seenCards = false
   let blankAfterCards = false
@@ -36,6 +45,12 @@ export function parseDeckList(text: string): DeckRequest {
     const line = rawLine.trim()
     if (!line) {
       blankAfterCards = seenCards
+      continue
+    }
+
+    const nameMatch = NAME_LINE.exec(line)
+    if (nameMatch) {
+      deckName ??= nameMatch[1]?.trim()
       continue
     }
     if (line.startsWith('//')) continue
@@ -65,5 +80,9 @@ export function parseDeckList(text: string): DeckRequest {
     else cards.set(key, { name, quantity })
   }
 
-  return { mainBoard: [...boards.mainBoard.values()], sideBoard: [...boards.sideBoard.values()] }
+  return {
+    mainBoard: [...boards.mainBoard.values()],
+    sideBoard: [...boards.sideBoard.values()],
+    name: deckName
+  }
 }

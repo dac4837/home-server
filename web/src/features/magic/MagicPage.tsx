@@ -11,13 +11,15 @@ import { PhotoUploadForm } from './components/PhotoUploadForm.tsx'
 import { SourceSelector, type DeckSource } from './components/SourceSelector.tsx'
 import { deckFromList, type Deck } from './deck/model.ts'
 import { DeckFormatError } from './deck/tabletop.ts'
-import { readDeckFile } from './deckFile.ts'
+import { deckNameFromFile, readDeckFile } from './deckFile.ts'
 import { deckFromPastedList, deckFromPhotos } from './magicApi.ts'
 
 type Notice = { variant: 'success' | 'warning' | 'danger'; text: string } | null
 
 interface ServerDeck {
   deck: DeckList | null
+  /** The deck's title, if the source had one. */
+  name?: string
   /** Problems worth showing the user, e.g. cards that weren't found. */
   message: string
 }
@@ -35,7 +37,7 @@ interface BuildTexts {
 export function MagicPage() {
   const [source, setSource] = useState<DeckSource>('list')
   const [deck, setDeck] = useState<Deck | null>(null)
-  const [sourceName, setSourceName] = useState<string | null>(null)
+  const [deckName, setDeckName] = useState('')
   const [notice, setNotice] = useState<Notice>(null)
   const [busy, setBusy] = useState(false)
 
@@ -49,7 +51,7 @@ export function MagicPage() {
         return
       }
       setDeck(deckFromList(result.deck))
-      setSourceName(null)
+      setDeckName(result.name ?? '')
       setNotice(
         result.message
           ? { variant: texts.messageVariant, text: result.message }
@@ -82,7 +84,7 @@ export function MagicPage() {
     setNotice(null)
     try {
       setDeck(await readDeckFile(file))
-      setSourceName(file.name)
+      setDeckName(deckNameFromFile(file.name))
       setNotice({ variant: 'success', text: `Loaded deck from ${file.name}` })
     } catch (err) {
       console.error('Deck file error', err)
@@ -117,7 +119,8 @@ export function MagicPage() {
         <>
           <DeckActions
             deck={deck}
-            sourceName={sourceName}
+            deckName={deckName}
+            onDeckNameChange={setDeckName}
             onCopied={() =>
               setNotice({ variant: 'success', text: 'Deck JSON copied to clipboard' })
             }
