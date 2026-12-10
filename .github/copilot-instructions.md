@@ -77,6 +77,10 @@ When reviewing or writing code, weigh findings by that:
 - The secret-santa client (a separate repo, deployed into `data/santa-client/`) calls
   `GET /elf/:elfId`, `GET /elfList/:elfId` and `PUT /elfList/:elfId`. Keep those paths and
   response shapes.
+  - `:elfId` is the elf's `token` from `elves.json` if it has one, otherwise its `id`.
+  - A wish-list item's `link` holds a URL **or** a plain product name, so the server can't
+    guarantee it is a safe href. The client only links http(s) values, and the server rejects
+    `javascript:`/`data:`/`vbscript:` values as a second layer. Don't loosen that.
 - Old URLs people use: `/files`, `/magic`, `/upload`, `/hi<name>`, `/files/<name>`, `/santa/<id>`,
   `/health`, and the redirect slugs in `redirects.json`.
 

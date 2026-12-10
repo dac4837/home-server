@@ -16,6 +16,7 @@ export const settings = {
     nameLength: { min: 2, max: 100 },
     messageLength: { min: 5, max: 10_000 }
   },
+  santa: { maxItems: 100, maxIdLength: 64, maxTextLength: 2000 },
   /** Per-IP limits for the public endpoints that write to disk or cost money. */
   rateLimitsPerHour: { messages: 20, uploads: 30, aiPhotos: 30 },
   /** Used when the matching AI_* variable is not set. */

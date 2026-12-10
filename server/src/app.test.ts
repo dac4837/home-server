@@ -129,6 +129,23 @@ describe('uploads', () => {
   })
 })
 
+describe('santa', () => {
+  it('rejects wish lists with unsafe links and saves valid ones', async () => {
+    const saveList = vi.fn().mockResolvedValue(true)
+    const { app } = await setup({ santa: { getElf: vi.fn(), getList: vi.fn(), saveList } })
+
+    const bad = await request(app)
+      .put('/elfList/dc3')
+      .send([{ id: 'x', link: 'javascript:alert(1)' }])
+    expect(bad.status).toBe(400)
+    expect(saveList).not.toHaveBeenCalled()
+
+    const good = [{ id: 'x', link: 'https://example.com' }]
+    expect((await request(app).put('/elfList/dc3').send(good)).status).toBe(200)
+    expect(saveList).toHaveBeenCalledWith('dc3', good)
+  })
+})
+
 describe('routing', () => {
   it('requests no indexing or link following for all responses', async () => {
     const { app, dir } = await setup()
