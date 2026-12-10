@@ -46,7 +46,12 @@ describe('parseWishList', () => {
   })
 
   it('rejects script schemes, even when disguised with whitespace or case', () => {
-    for (const link of ['JavaScript:alert(1)', ' java\tscript:alert(1)', 'data:text/html,hi']) {
+    for (const link of [
+      'JavaScript:alert(1)',
+      ' java\tscript:alert(1)',
+      '\u00a0javascript:alert(1)',
+      'data:text/html,hi'
+    ]) {
       expect(parseWishList([{ id: 'a', link }])).toBeNull()
     }
   })
@@ -105,6 +110,23 @@ describe('createSantaStore', () => {
 
     expect(await store.getList('dc3')).toEqual([good])
     expect((await store.getElf('dc3'))?.list).toEqual([good])
+  })
+
+  it('matches legacy ids ignoring case, but tokens exactly', async () => {
+    const { dir, store } = await setup([
+      { id: 'Pearl', name: 'Pearly', santaTo: 'Pearl' },
+      { id: 'dc3', name: 'David', santaTo: 'Pearl', token: 'AbC_123' }
+    ])
+    const list = [{ id: 'a', link: 'https://example.com' }]
+
+    expect(await store.saveList('pearl', list)).toBe(true)
+    expect(JSON.parse(await fs.readFile(path.join(dir, 'pearl.json'), 'utf8'))).toEqual(list)
+    expect(await store.getList('PEARL')).toEqual(list)
+    expect(await store.getElf('pearl')).toMatchObject({ name: 'Pearly' })
+
+    expect(await store.getElf('abc_123')).toBeNull()
+    expect(await store.saveList('abc_123', list)).toBe(false)
+    expect(await store.getElf('AbC_123')).toMatchObject({ name: 'David' })
   })
 
   it('looks elves up by token when they have one, and by id otherwise', async () => {

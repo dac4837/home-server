@@ -53,9 +53,9 @@ function parseWishListItem(item: unknown): WishListItem | null {
   const { id, link, notes } = (item ?? {}) as Record<string, unknown>
   const { maxTextLength, maxIdLength } = settings.santa
   if (typeof id !== 'string' || id.length === 0 || id.length > maxIdLength) return null
-  if (typeof link !== 'string' || link.length > maxTextLength || hasScriptScheme(link)) return null
+  if (typeof link !== 'string' || link.length > maxTextLength) return null
   const product = link.trim()
-  if (product.length === 0) return null
+  if (product.length === 0 || hasScriptScheme(product)) return null
   if (notes === undefined) return { id, link: product }
   if (typeof notes !== 'string' || notes.length > maxTextLength) return null
   return { id, link: product, notes }
@@ -82,8 +82,12 @@ export function createSantaStore(dir: string): SantaStore {
   const listPath = (elfId: string) => path.join(dir, `${elfId.toLowerCase()}.json`)
   const readElves = () => readJsonFile<Elf[]>(path.join(dir, 'elves.json'), [])
 
-  /** Elves with a token are only reachable through it; the rest through their id. */
-  const findElf = (elves: Elf[], key: string) => elves.find((e) => (e.token ?? e.id) === key)
+  /**
+   * Elves with a token are only reachable through it (case-sensitive); the rest through their
+   * id, ignoring case like their list file name does.
+   */
+  const findElf = (elves: Elf[], key: string) =>
+    elves.find((e) => (e.token ? e.token === key : e.id.toLowerCase() === key.toLowerCase()))
 
   /** The elf's list file; invalid stored items are dropped so they never reach the client. */
   async function readList(elfId: string): Promise<WishList> {
