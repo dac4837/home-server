@@ -1,7 +1,7 @@
 import { HttpError } from './httpError.ts'
 
 // Scryfall asks clients to identify themselves: https://scryfall.com/docs/api#required-headers
-const HEADERS = {
+export const SCRYFALL_HEADERS = {
   'User-Agent': 'home-server/2.0',
   Accept: 'application/json'
 }
@@ -71,11 +71,11 @@ export function createScryfallClient({
   }
 
   return {
-    getJson: <T>(url: string) => send<T>(url, { headers: HEADERS }),
+    getJson: <T>(url: string) => send<T>(url, { headers: SCRYFALL_HEADERS }),
     postJson: <T>(url: string, body: unknown) =>
       send<T>(url, {
         method: 'POST',
-        headers: { ...HEADERS, 'Content-Type': 'application/json' },
+        headers: { ...SCRYFALL_HEADERS, 'Content-Type': 'application/json' },
         body: JSON.stringify(body)
       })
   }
