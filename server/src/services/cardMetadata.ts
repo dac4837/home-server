@@ -9,11 +9,6 @@ import {
 
 export type TokenResolver = (part: ScryfallRelatedCard) => Promise<ScryfallCard | null>
 
-/** Shape stored in card-cache.json (keyed by card name). */
-export interface CachedCard extends CardMetadata {
-  oracle_id?: string
-}
-
 export function toToken(card: ScryfallCard): Token | null {
   const images = getCardImages(card)
   return images ? { name: card.name, ...images } : null
@@ -23,12 +18,11 @@ export function toToken(card: ScryfallCard): Token | null {
 export async function toCardMetadata(
   card: ScryfallCard,
   resolveToken: TokenResolver
-): Promise<CachedCard | null> {
+): Promise<CardMetadata | null> {
   const images = getCardImages(card)
   if (!images) return null
 
-  const metadata: CachedCard = { name: card.name, ...images }
-  if (card.oracle_id) metadata.oracle_id = card.oracle_id
+  const metadata: CardMetadata = { name: card.name, ...images }
 
   const tokenParts = getTokenParts(card)
   if (tokenParts.length) {

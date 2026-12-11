@@ -14,6 +14,11 @@ const DEFAULT_RETRY_DELAY_MS = 1000
 /** Longer waits aren't worth holding a web request open for; the user is asked to retry. */
 const MAX_RETRY_DELAY_MS = 10_000
 
+export interface ScryfallClient {
+  getJson<T>(url: string): Promise<T | null>
+  postJson<T>(url: string, body: unknown): Promise<T | null>
+}
+
 export interface ScryfallClientOptions {
   fetch?: typeof fetch
   sleep?: (ms: number) => Promise<void>
@@ -37,7 +42,7 @@ export function createScryfallClient({
   sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
   now = Date.now,
   minIntervalMs = MIN_INTERVAL_MS
-}: ScryfallClientOptions = {}) {
+}: ScryfallClientOptions = {}): ScryfallClient {
   let nextSlot = 0
 
   // Slots are claimed before waiting, so concurrent callers queue up behind each other.
@@ -81,6 +86,5 @@ export function createScryfallClient({
   }
 }
 
-const client = createScryfallClient()
-export const getScryfallJson = client.getJson
-export const postScryfallJson = client.postJson
+/** Shared by every caller, so they all take turns under the same rate limit. */
+export const scryfall = createScryfallClient()

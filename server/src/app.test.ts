@@ -32,7 +32,10 @@ async function setup(overrides: Partial<AppDependencies> = {}) {
     secureFiles: createLocalFileStore(path.join(dir, 'secure')),
     publicFiles: createLocalFileStore(path.join(dir, 'public')),
     messages: { recipients: ['james'], save: vi.fn() },
-    catalog: { lookupAll: async (names) => names.map((name) => ({ name, front: `${name}.jpg` })) },
+    catalog: {
+      lookupAll: async (names) =>
+        new Map(names.map((name) => [name, { name, front: `${name}.jpg` }]))
+    },
     recognizer: null,
     santa: { getElf: vi.fn(), getList: vi.fn(), saveList: vi.fn() },
     redirects: new Map([['google', 'https://google.com']]),
@@ -125,7 +128,11 @@ describe('magic deck lists', () => {
     const { app } = await setup({
       catalog: {
         lookupAll: async (names) =>
-          names.map((name) => (name === 'Notacard' ? null : { name, front: `${name}.jpg` }))
+          new Map(
+            names
+              .filter((name) => name !== 'Notacard')
+              .map((name) => [name, { name, front: `${name}.jpg` }])
+          )
       }
     })
 

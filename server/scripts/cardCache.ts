@@ -1,7 +1,13 @@
-import { isTokenOrEmblem, type ScryfallCard, type ScryfallRelatedCard } from '@home/shared'
-import { toCardMetadata, type CachedCard } from '../src/services/cardMetadata.ts'
+import {
+  isTokenOrEmblem,
+  type CardMetadata,
+  type ScryfallCard,
+  type ScryfallRelatedCard
+} from '@home/shared'
+import { toCardMetadata } from '../src/services/cardMetadata.ts'
 
-export type CardCache = Record<string, CachedCard>
+/** Shape of card-cache.json (keyed by card name). */
+export type CardCache = Record<string, CardMetadata>
 
 export function shouldSkipCard(card: ScryfallCard): boolean {
   return (

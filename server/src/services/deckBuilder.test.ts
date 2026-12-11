@@ -4,7 +4,8 @@ import type { CardCatalog } from './cardCatalog.ts'
 import { buildDeck, collectTokens, countCardNames, notFoundMessage } from './deckBuilder.ts'
 
 const catalog = (cards: Record<string, CardMetadata>): CardCatalog => ({
-  lookupAll: async (names) => names.map((name) => cards[name] ?? null)
+  lookupAll: async (names) =>
+    new Map(names.filter((name) => cards[name]).map((name) => [name, cards[name]!]))
 })
 
 describe('countCardNames', () => {
@@ -95,8 +96,9 @@ describe('buildDeck', () => {
   })
 
   it('looks up the whole deck in one call', async () => {
-    const lookupAll = vi.fn(async (names: string[]) =>
-      names.map((name) => ({ name, front: `${name}.jpg` }))
+    const lookupAll = vi.fn(
+      async (names: string[]) =>
+        new Map(names.map((name) => [name, { name, front: `${name}.jpg` }]))
     )
 
     const result = await buildDeck(

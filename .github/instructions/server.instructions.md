@@ -47,6 +47,6 @@ applyTo: 'server/**'
 ## Tests
 
 - `src/test-utils.ts` provides `makeTempDir()`, which is cleaned up after each test.
-- Mock `fetch` or Scryfall through the injectable `fetchJson`, and Gemini through the
-  `generateContent` parameter. Tests must never hit the network.
+- Mock `fetch`, Scryfall through the injectable `scryfall` client option, and Gemini through
+  the `generateContent` parameter. Tests must never hit the network.
 - Auth tests sign real JWTs with `jose` and a local JWKS (see `middleware/auth.test.ts`).

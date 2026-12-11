@@ -1,8 +1,8 @@
 import fs from 'node:fs/promises'
 import { getTokenParts, type CardMetadata, type ScryfallCard } from '@home/shared'
 import { isNotFound } from '../lib/jsonFile.ts'
-import { getScryfallJson, postScryfallJson } from '../lib/scryfallClient.ts'
-import { toCardMetadata, type CachedCard, type TokenResolver } from './cardMetadata.ts'
+import { scryfall as defaultScryfall, type ScryfallClient } from '../lib/scryfallClient.ts'
+import { toCardMetadata, type TokenResolver } from './cardMetadata.ts'
 
 const SCRYFALL_NAMED_URL = 'https://api.scryfall.com/cards/named?fuzzy='
 const SCRYFALL_COLLECTION_URL = 'https://api.scryfall.com/cards/collection'
@@ -10,26 +10,18 @@ const SCRYFALL_COLLECTION_URL = 'https://api.scryfall.com/cards/collection'
 const COLLECTION_BATCH_SIZE = 75
 
 export interface CardCatalog {
-  /** Card images (and tokens) for each name, in order; null where no card matches. */
-  lookupAll(names: string[]): Promise<(CardMetadata | null)[]>
+  /** Card images (and tokens) keyed by the names as given; names with no match are left out. */
+  lookupAll(names: string[]): Promise<Map<string, CardMetadata>>
 }
 
 export interface CardCatalogOptions {
   cacheFile: string
-  fetchJson?: <T>(url: string) => Promise<T | null>
-  postJson?: <T>(url: string, body: unknown) => Promise<T | null>
+  scryfall?: ScryfallClient
 }
-
-type CacheIndex = Map<string, CachedCard>
 
 type Identifier = { name: string } | { id: string }
 
 const normalize = (name: string) => name.trim().toLowerCase()
-
-/** The names a Scryfall card answers to: its full name and, for "Front // Back", each face. */
-function cardNames(card: ScryfallCard): string[] {
-  return [card.name, ...card.name.split(' // ')].map(normalize)
-}
 
 /**
  * Looks cards up in the local Scryfall cache (built by `npm run build-cache`). Names that
@@ -39,10 +31,9 @@ function cardNames(card: ScryfallCard): string[] {
  */
 export function createCardCatalog({
   cacheFile,
-  fetchJson = getScryfallJson,
-  postJson = postScryfallJson
+  scryfall = defaultScryfall
 }: CardCatalogOptions): CardCatalog {
-  let index: CacheIndex = new Map()
+  let index = new Map<string, CardMetadata>()
   let loadedMtime = -1
 
   async function refreshCache(): Promise<void> {
@@ -55,7 +46,7 @@ export function createCardCatalog({
     }
     if (mtime === loadedMtime) return
 
-    const cache = JSON.parse(await fs.readFile(cacheFile, 'utf8')) as Record<string, CachedCard>
+    const cache = JSON.parse(await fs.readFile(cacheFile, 'utf8')) as Record<string, CardMetadata>
     index = new Map(Object.entries(cache).map(([name, card]) => [name.toLowerCase(), card]))
     loadedMtime = mtime
   }
@@ -65,7 +56,7 @@ export function createCardCatalog({
     const cards: ScryfallCard[] = []
     for (let start = 0; start < identifiers.length; start += COLLECTION_BATCH_SIZE) {
       const batch = identifiers.slice(start, start + COLLECTION_BATCH_SIZE)
-      const response = await postJson<{ data?: ScryfallCard[] }>(SCRYFALL_COLLECTION_URL, {
+      const response = await scryfall.postJson<{ data?: ScryfallCard[] }>(SCRYFALL_COLLECTION_URL, {
         identifiers: batch
       })
       cards.push(...(response?.data ?? []))
@@ -80,27 +71,29 @@ export function createCardCatalog({
     return new Map(tokens.map((token) => [token.id, token]))
   }
 
-  async function fetchFromScryfall(names: string[]): Promise<Map<string, CardMetadata | null>> {
+  async function fetchFromScryfall(names: string[]): Promise<Map<string, CardMetadata>> {
     const found = await fetchCollection(names.map((name) => ({ name })))
 
-    // full names win over face names (a face can share its name with another card)
+    // "Front // Back" cards answer to each face name too, but full names win (a face can share
+    // its name with another card), as in the cache built by scripts/cardCache.ts
     const byName = new Map<string, ScryfallCard>()
-    for (const card of found) byName.set(normalize(card.name), card)
     for (const card of found) {
-      for (const name of cardNames(card)) if (!byName.has(name)) byName.set(name, card)
+      for (const face of card.name.split(' // ')) byName.set(normalize(face), card)
     }
+    for (const card of found) byName.set(normalize(card.name), card)
 
     const tokenCards = await fetchTokenCards(found)
     const resolveToken: TokenResolver = async (part) =>
-      tokenCards.get(part.id) ?? fetchJson<ScryfallCard>(part.uri)
+      tokenCards.get(part.id) ?? scryfall.getJson<ScryfallCard>(part.uri)
 
-    const results = new Map<string, CardMetadata | null>()
+    const results = new Map<string, CardMetadata>()
     for (const name of names) {
       // Not an exact name (a typo, say): let Scryfall's fuzzy search have a go.
       const card =
         byName.get(normalize(name)) ??
-        (await fetchJson<ScryfallCard>(SCRYFALL_NAMED_URL + encodeURIComponent(name)))
-      results.set(normalize(name), card && (await toCardMetadata(card, resolveToken)))
+        (await scryfall.getJson<ScryfallCard>(SCRYFALL_NAMED_URL + encodeURIComponent(name)))
+      const metadata = card && (await toCardMetadata(card, resolveToken))
+      if (metadata) results.set(name, metadata)
     }
     return results
   }
@@ -109,28 +102,18 @@ export function createCardCatalog({
     async lookupAll(names) {
       await refreshCache()
 
-      const results: (CardMetadata | null)[] = names.map(() => null)
-      const uncached = new Map<string, { name: string; positions: number[] }>()
-      names.forEach((name, position) => {
-        const key = normalize(name)
-        const cached = index.get(key)
-        if (cached) {
-          const { oracle_id: _oracleId, ...metadata } = cached
-          results[position] = metadata
-          return
-        }
-        const entry = uncached.get(key) ?? { name: name.trim(), positions: [] }
-        entry.positions.push(position)
-        uncached.set(key, entry)
-      })
-
-      if (uncached.size) {
-        const fetched = await fetchFromScryfall([...uncached.values()].map((entry) => entry.name))
-        for (const [key, { positions }] of uncached) {
-          for (const position of positions) results[position] = fetched.get(key) ?? null
-        }
+      const found = new Map<string, CardMetadata>()
+      const missing: string[] = []
+      for (const name of new Set(names)) {
+        const cached = index.get(normalize(name))
+        if (cached) found.set(name, cached)
+        else missing.push(name)
       }
-      return results
+
+      if (missing.length) {
+        for (const [name, card] of await fetchFromScryfall(missing)) found.set(name, card)
+      }
+      return found
     }
   }
 }

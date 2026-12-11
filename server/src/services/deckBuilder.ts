@@ -1,4 +1,4 @@
-import type { CardMetadata, DeckCard, DeckList, Token } from '@home/shared'
+import type { DeckCard, DeckList, Token } from '@home/shared'
 import type { CardCatalog } from './cardCatalog.ts'
 
 export interface CardRequest {
@@ -53,18 +53,12 @@ export async function buildDeck(
   const groups = [request.commanders, request.mainBoard, request.sideBoard]
   const found = await catalog.lookupAll(groups.flat().map(({ name }) => name))
 
-  let start = 0
-  const resolve = (requests: CardRequest[]) => {
-    const metadata: (CardMetadata | null)[] = found.slice(start, start + requests.length)
-    start += requests.length
-    const cards: DeckCard[] = []
-    requests.forEach(({ name, quantity }, index) => {
-      const card = metadata[index]
-      if (card) cards.push({ ...card, quantity })
-      else notFound.push(name)
+  const resolve = (requests: CardRequest[]): DeckCard[] =>
+    requests.flatMap(({ name, quantity }) => {
+      const card = found.get(name)
+      if (!card) notFound.push(name)
+      return card ? [{ ...card, quantity }] : []
     })
-    return cards
-  }
 
   const commanders = resolve(request.commanders)
   const mainBoard = resolve(request.mainBoard)

@@ -20,7 +20,6 @@ export interface ScryfallRelatedCard {
 
 export interface ScryfallCard {
   id: string
-  oracle_id?: string
   name: string
   layout?: string
   type_line?: string

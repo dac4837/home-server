@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import type { DeckList } from '@home/shared'
+import type { DeckResponse } from '@home/shared'
 import { describeError } from '../../api/http.ts'
 import { Alert } from '../../components/Alert.tsx'
 import { Spinner } from '../../components/Spinner.tsx'
@@ -15,14 +15,6 @@ import { deckNameFromFile, readDeckFile } from './deckFile.ts'
 import { deckFromPastedList, deckFromPhotos } from './magicApi.ts'
 
 type Notice = { variant: 'success' | 'warning' | 'danger'; text: string } | null
-
-interface ServerDeck {
-  deck: DeckList | null
-  /** The deck's title, if the source had one. */
-  name?: string
-  /** Problems worth showing the user, e.g. cards that weren't found. */
-  message: string
-}
 
 /** Notice texts for a deck the server builds. */
 interface BuildTexts {
@@ -41,7 +33,7 @@ export function MagicPage() {
   const [notice, setNotice] = useState<Notice>(null)
   const [busy, setBusy] = useState(false)
 
-  const buildDeck = async (fetchDeck: () => Promise<ServerDeck>, texts: BuildTexts) => {
+  const buildDeck = async (fetchDeck: () => Promise<DeckResponse>, texts: BuildTexts) => {
     setNotice(null)
     setBusy(true)
     try {

@@ -25,25 +25,23 @@ export interface DeckList {
   tokens: Token[]
 }
 
-export interface PhotoDeckResponse {
-  /** Card titles the AI read from the photos. */
-  cards: string[]
+/** A deck the server built from card names. */
+export interface DeckResponse {
+  /** The deck's title, when the source had one. */
+  name?: string
   /** Warnings worth showing the user (e.g. truncated AI output, unknown cards). */
   message: string
   deck: DeckList | null
 }
 
+export interface PhotoDeckResponse extends DeckResponse {
+  /** Card titles the AI read from the photos. */
+  cards: string[]
+}
+
 export interface DeckListRequest {
   /** A deck list pasted from a deck-building site: one "4 Shock" line per card. */
   list: string
-}
-
-export interface DeckListResponse {
-  /** The deck's title, when the pasted list included one. */
-  name?: string
-  /** Warnings worth showing the user (e.g. unknown cards). */
-  message: string
-  deck: DeckList | null
 }
 
 export interface FileEntry {

@@ -1,9 +1,4 @@
-import type {
-  DeckListRequest,
-  DeckListResponse,
-  PhotoDeckResponse,
-  ScryfallCard
-} from '@home/shared'
+import type { DeckListRequest, DeckResponse, PhotoDeckResponse, ScryfallCard } from '@home/shared'
 import { postJson, requestJson } from '../../api/http.ts'
 
 export async function deckFromPhotos(photos: File[]): Promise<PhotoDeckResponse> {
@@ -12,9 +7,9 @@ export async function deckFromPhotos(photos: File[]): Promise<PhotoDeckResponse>
   return requestJson<PhotoDeckResponse>('/api/magic/deck-from-photos', { method: 'POST', body })
 }
 
-export async function deckFromPastedList(list: string): Promise<DeckListResponse> {
+export async function deckFromPastedList(list: string): Promise<DeckResponse> {
   const body: DeckListRequest = { list }
-  return (await (await postJson('/api/magic/deck-from-list', body)).json()) as DeckListResponse
+  return (await (await postJson('/api/magic/deck-from-list', body)).json()) as DeckResponse
 }
 
 /** Every printing of a card (including promos/extras) for the art picker. */

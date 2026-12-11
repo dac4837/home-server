@@ -1,6 +1,6 @@
 import { Router, type RequestHandler } from 'express'
 import multer from 'multer'
-import type { DeckListRequest, DeckListResponse, PhotoDeckResponse } from '@home/shared'
+import type { DeckListRequest, DeckResponse, PhotoDeckResponse } from '@home/shared'
 import { settings } from '../config.ts'
 import { HttpError, badRequest } from '../lib/httpError.ts'
 import { getImageMimeType } from '../lib/images.ts'
@@ -75,7 +75,7 @@ export function magicRouter(
     }
 
     const { deck, notFound } = await buildDeck(request, catalog)
-    const body: DeckListResponse = { name: request.name, message: notFoundMessage(notFound), deck }
+    const body: DeckResponse = { name: request.name, message: notFoundMessage(notFound), deck }
     res.json(body)
   })
 

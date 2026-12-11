@@ -1,4 +1,4 @@
-import type { DeckListResponse } from '@home/shared'
+import type { DeckResponse } from '@home/shared'
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -25,7 +25,7 @@ afterEach(() => {
   vi.mocked(saveBlob).mockClear()
 })
 
-const oneCardDeck: DeckListResponse = {
+const oneCardDeck: DeckResponse = {
   message: '',
   deck: {
     commanders: [],
@@ -46,7 +46,7 @@ describe('MagicPage', () => {
   })
 
   it('builds a deck from a pasted list and reports missing cards', async () => {
-    const response: DeckListResponse = {
+    const response: DeckResponse = {
       message: 'Could not find: Notacard.',
       deck: {
         commanders: [],

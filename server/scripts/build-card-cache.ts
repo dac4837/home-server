@@ -6,13 +6,12 @@ import { Readable } from 'node:stream'
 import { createGunzip } from 'node:zlib'
 import type { ScryfallCard } from '@home/shared'
 import { resolveDataPaths } from '../src/config.ts'
-import { getScryfallJson, SCRYFALL_HEADERS } from '../src/lib/scryfallClient.ts'
+import { scryfall, SCRYFALL_HEADERS } from '../src/lib/scryfallClient.ts'
 import { applyCustomArt, buildCardCache } from './cardCache.ts'
 import { CUSTOM_CARD_ART } from './customCardArt.ts'
 
 const BULK_DATA_URL = 'https://api.scryfall.com/bulk-data'
 const BULK_TYPE = 'default_cards'
-const RATE_LIMIT_DELAY_MS = 250
 
 interface BulkDataList {
   data: { type: string; jsonl_download_uri: string | null }[]
@@ -20,7 +19,7 @@ interface BulkDataList {
 
 /** Downloads the gzipped JSON Lines file (one card per line) and parses it as it is decompressed. */
 async function downloadBulkCards(): Promise<ScryfallCard[]> {
-  const bulk = await getScryfallJson<BulkDataList>(BULK_DATA_URL)
+  const bulk = await scryfall.getJson<BulkDataList>(BULK_DATA_URL)
   const uri = bulk?.data.find((entry) => entry.type === BULK_TYPE)?.jsonl_download_uri
   if (!uri) throw new Error(`Bulk data "${BULK_TYPE}" not found`)
 
@@ -42,13 +41,10 @@ async function downloadBulkCards(): Promise<ScryfallCard[]> {
   return cards
 }
 
-async function fetchTokenSlowly(part: { uri: string }): Promise<ScryfallCard | null> {
-  await new Promise((resolve) => setTimeout(resolve, RATE_LIMIT_DELAY_MS))
-  return getScryfallJson<ScryfallCard>(part.uri)
-}
-
 const { cardCache } = resolveDataPaths()
-const cache = await buildCardCache(await downloadBulkCards(), fetchTokenSlowly)
+const cache = await buildCardCache(await downloadBulkCards(), (part) =>
+  scryfall.getJson<ScryfallCard>(part.uri)
+)
 applyCustomArt(cache, CUSTOM_CARD_ART)
 
 await fs.mkdir(path.dirname(cardCache), { recursive: true })
