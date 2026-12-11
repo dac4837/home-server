@@ -45,7 +45,7 @@ export function magicRouter(
 
       const { titles, warning } = await recognizer.recognize(toImageInputs(files))
       const { deck, notFound } = await buildDeck(
-        { mainBoard: countCardNames(titles), sideBoard: [] },
+        { commanders: [], mainBoard: countCardNames(titles), sideBoard: [] },
         catalog
       )
 
@@ -63,7 +63,8 @@ export function magicRouter(
     if (typeof list !== 'string' || !list.trim()) throw badRequest('Paste a deck list')
 
     const request = parseDeckList(list)
-    const cardCount = request.mainBoard.length + request.sideBoard.length
+    const cardCount =
+      request.commanders.length + request.mainBoard.length + request.sideBoard.length
     if (!cardCount) {
       throw badRequest(
         'No cards found. Each card line should start with a quantity, e.g. "4 Shock".'

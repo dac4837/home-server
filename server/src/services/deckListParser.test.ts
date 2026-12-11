@@ -130,7 +130,96 @@ describe('parseDeckList', () => {
   })
 
   it('ignores lines without a quantity and zero quantities', () => {
-    expect(parseDeckList('Island\nSol Ring\n0 Negate')).toEqual({ mainBoard: [], sideBoard: [] })
+    expect(parseDeckList('Island\nSol Ring\n0 Negate')).toEqual({
+      commanders: [],
+      mainBoard: [],
+      sideBoard: []
+    })
+  })
+
+  describe('commanders', () => {
+    const names = (cards: { name: string }[]) => cards.map((card) => card.name)
+
+    it('reads a TappedOut Commander section', () => {
+      const list = [
+        'About',
+        'Name Ally spells',
+        '',
+        'Commander',
+        '1x Sokka, Tenacious Tactician (TLA) 242',
+        '',
+        'Deck',
+        '1x Aang, Swift Savior (TLA) 204',
+        '1x Allied Teamwork (TLE) 213'
+      ].join('\n')
+
+      const result = parseDeckList(list)
+
+      expect(result.name).toBe('Ally spells')
+      expect(result.commanders).toEqual([{ name: 'Sokka, Tenacious Tactician', quantity: 1 }])
+      expect(names(result.mainBoard)).toEqual(['Aang, Swift Savior', 'Allied Teamwork'])
+      expect(result.sideBoard).toEqual([])
+    })
+
+    it('reads the Archidekt Commander tag', () => {
+      const list = [
+        '1x Jean-Luc Picard, Luminary (trc) 3 [Commander{top}]',
+        '1x Julian Bashir, Frontier Doctor (trc) 21 [Creature]'
+      ].join('\n')
+
+      const result = parseDeckList(list)
+
+      expect(names(result.commanders)).toEqual(['Jean-Luc Picard, Luminary'])
+      expect(names(result.mainBoard)).toEqual(['Julian Bashir, Frontier Doctor'])
+    })
+
+    it('reads the mtg.wtf COMMANDER: prefix and name', () => {
+      const list = [
+        '// NAME: Federation Fleet - Star Trek Commander Commander Deck',
+        '// URL: http://mtg.wtf/deck/trc/federation-fleet',
+        '// DATE: 2026-11-13',
+        'COMMANDER: 1 Jean-Luc Picard, Luminary [TRC:3] [foil]',
+        '1 Captain Janeway, Endgame [TRC:84]',
+        "1 Ambassador K'Ehleyr [TRC:9]"
+      ].join('\n')
+
+      const result = parseDeckList(list)
+
+      expect(result.name).toBe('Federation Fleet - Star Trek Commander Commander Deck')
+      expect(result.commanders).toEqual([{ name: 'Jean-Luc Picard, Luminary', quantity: 1 }])
+      expect(names(result.mainBoard)).toEqual(['Captain Janeway, Endgame', "Ambassador K'Ehleyr"])
+    })
+
+    it('supports several commanders', () => {
+      const header = parseDeckList(
+        'Commander\n1 Thrasios (TSR) 1\n1 Tymna (TSR) 2\n\nDeck\n1 Island'
+      )
+      expect(names(header.commanders)).toEqual(['Thrasios', 'Tymna'])
+
+      const prefixed = parseDeckList('COMMANDER: 1 Thrasios\nCOMMANDER: 1 Tymna\n1 Island')
+      expect(names(prefixed.commanders)).toEqual(['Thrasios', 'Tymna'])
+      expect(names(prefixed.mainBoard)).toEqual(['Island'])
+    })
+
+    it('returns to the main deck after a Commander section with no Deck header', () => {
+      const result = parseDeckList("Commander:\n1 Atraxa, Praetors' Voice\n\n1 Island\n1 Sol Ring")
+      expect(names(result.commanders)).toEqual(["Atraxa, Praetors' Voice"])
+      expect(names(result.mainBoard)).toEqual(['Island', 'Sol Ring'])
+      expect(result.sideBoard).toEqual([])
+    })
+
+    it('can combine a commander with a sideboard', () => {
+      const result = parseDeckList('Commander\n1 Atraxa\n\nDeck\n1 Island\n\nSideboard\n1 Negate')
+      expect(names(result.commanders)).toEqual(['Atraxa'])
+      expect(names(result.mainBoard)).toEqual(['Island'])
+      expect(names(result.sideBoard)).toEqual(['Negate'])
+    })
+
+    it('does not treat a card named like a commander header as one', () => {
+      const result = parseDeckList('1 Commander Escape\n1 Commander Liara Portyr')
+      expect(result.commanders).toEqual([])
+      expect(result.mainBoard).toHaveLength(2)
+    })
   })
 
   it('reads the deck name from TappedOut and mtg.wtf lists', () => {

@@ -32,7 +32,7 @@ async function setup(overrides: Partial<AppDependencies> = {}) {
     secureFiles: createLocalFileStore(path.join(dir, 'secure')),
     publicFiles: createLocalFileStore(path.join(dir, 'public')),
     messages: { recipients: ['james'], save: vi.fn() },
-    catalog: { lookup: async (name) => ({ name, front: `${name}.jpg` }) },
+    catalog: { lookupAll: async (names) => names.map((name) => ({ name, front: `${name}.jpg` })) },
     recognizer: null,
     santa: { getElf: vi.fn(), getList: vi.fn(), saveList: vi.fn() },
     redirects: new Map([['google', 'https://google.com']]),
@@ -124,15 +124,17 @@ describe('magic deck lists', () => {
   it('builds a deck with a sideboard and reports unknown cards', async () => {
     const { app } = await setup({
       catalog: {
-        lookup: async (name) => (name === 'Notacard' ? null : { name, front: `${name}.jpg` })
+        lookupAll: async (names) =>
+          names.map((name) => (name === 'Notacard' ? null : { name, front: `${name}.jpg` }))
       }
     })
 
     const res = await post(app, {
-      list: 'Name My Burn Deck\nDeck\n4x Shock (M21) 159\n1 Notacard\n\nSideboard\n2 Negate'
+      list: 'Name My Burn Deck\nCommander\n1 Atraxa\n\nDeck\n4x Shock (M21) 159\n1 Notacard\n\nSideboard\n2 Negate'
     })
 
     expect(res.status).toBe(200)
+    expect(res.body.deck.commanders).toEqual([{ name: 'Atraxa', front: 'Atraxa.jpg', quantity: 1 }])
     expect(res.body.deck.mainBoard).toEqual([{ name: 'Shock', front: 'Shock.jpg', quantity: 4 }])
     expect(res.body.deck.sideBoard).toEqual([{ name: 'Negate', front: 'Negate.jpg', quantity: 2 }])
     expect(res.body.message).toBe('Could not find: Notacard.')

@@ -80,6 +80,20 @@ describe('DeckEditor', () => {
     expect(screen.queryByRole('heading', { name: /Mainboard/ })).not.toBeInTheDocument()
   })
 
+  it('lists the Commander pile first', () => {
+    const deck: Deck = {
+      ...emptyDeck(),
+      mainboard: [newCard({ name: 'Island', front: 'i.jpg' })],
+      sideboard: [newCard({ name: 'Negate', front: 'n.jpg' })],
+      commander: [newCard({ name: 'Atraxa', front: 'a.jpg' })],
+      tokens: [newCard({ name: 'Treasure', front: 't.jpg' })]
+    }
+    render(<Harness initial={deck} />)
+
+    const titles = screen.getAllByRole('heading', { level: 4 }).map((h) => h.textContent)
+    expect(titles).toEqual(['Commander (1)', 'Mainboard (1)', 'Sideboard (1)', 'Tokens (1)'])
+  })
+
   it('removes a card', async () => {
     const deck = { ...emptyDeck(), tokens: [newCard({ name: 'Treasure', front: 't.jpg' })] }
     render(<Harness initial={deck} />)

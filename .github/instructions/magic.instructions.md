@@ -57,8 +57,15 @@ from Scryfall.
   regard to case. It is reloaded when the file's modification time changes and is built
   periodically (cron) by `npm run build-cache` from Scryfall bulk data. Preferred printings are set in
   `server/scripts/customCardArt.ts`, and `Front // Back` cards are also indexed by each face
-  name. On a miss, the server falls back to Scryfall's fuzzy `/cards/named` search via
-  `lib/scryfallClient.ts`, which sends the User-Agent header Scryfall requires.
+  name. `buildDeck` looks the whole deck up in one `lookupAll` call. Names missing from the
+  cache are fetched together from Scryfall's `/cards/collection` (up to 75 per request, front
+  face names match), with their tokens in one more batch by id; only names that still don't
+  match (typos) get a single fuzzy `/cards/named` search. Don't go back to one request per card:
+  a deck of new cards trips Scryfall's rate limit (HTTP 429). A stale cache causes exactly that,
+  so keep `npm run build-cache` on its cron.
+- `lib/scryfallClient.ts` sends the User-Agent header Scryfall requires, spaces requests at
+  least 100 ms apart, retries short 429 waits, and turns a long one into a 503 "try again in a
+  minute" for the user.
 - **Web art picker:** queries `/cards/search` directly, following `next_page` until
   `has_more` is false.
 - Use `getCardImages(card, size)` from `@home/shared` for front/back URLs. Double-faced cards
@@ -72,6 +79,10 @@ from Scryfall.
   quantity (`4` or `4x`); any other line is a section header, and a header containing
   "sideboard" starts the sideboard. With no header, a blank line after the first cards starts
   the sideboard (MTGGoldfish). Archidekt tags a card `[Sideboard,...]` instead.
+- **Commanders** (there can be several) go in `DeckList.commanders`, which `deckFromList` puts in
+  the commander pile. They are marked by a "Commander" header (TappedOut), a `[Commander...]` tag
+  (Archidekt) or a `COMMANDER:` line prefix (mtg.wtf). Other sites don't mark them, so those
+  cards land in the mainboard and can be moved in the editor.
 - Set codes, collector numbers, foil markers and `[...]` tags are dropped; quantities of
   repeated names are added up. Names are otherwise kept as written: Scryfall's fuzzy search
   handles typos and `Front` vs `Front // Back`, and the deck uses the name Scryfall returns.

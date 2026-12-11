@@ -1,4 +1,4 @@
-import type { DeckCard, DeckList, Token } from '@home/shared'
+import type { CardMetadata, DeckCard, DeckList, Token } from '@home/shared'
 import type { CardCatalog } from './cardCatalog.ts'
 
 export interface CardRequest {
@@ -7,6 +7,7 @@ export interface CardRequest {
 }
 
 export interface DeckRequest {
+  commanders: CardRequest[]
   mainBoard: CardRequest[]
   sideBoard: CardRequest[]
 }
@@ -48,26 +49,29 @@ export async function buildDeck(
 ): Promise<DeckBuildResult> {
   const notFound: string[] = []
 
-  const resolve = async (requests: CardRequest[]) => {
+  // one lookup for the whole deck, so the catalog can fetch what it lacks in a batch
+  const groups = [request.commanders, request.mainBoard, request.sideBoard]
+  const found = await catalog.lookupAll(groups.flat().map(({ name }) => name))
+
+  let start = 0
+  const resolve = (requests: CardRequest[]) => {
+    const metadata: (CardMetadata | null)[] = found.slice(start, start + requests.length)
+    start += requests.length
     const cards: DeckCard[] = []
-    for (const { name, quantity } of requests) {
-      const metadata = await catalog.lookup(name)
-      if (metadata) cards.push({ ...metadata, quantity })
+    requests.forEach(({ name, quantity }, index) => {
+      const card = metadata[index]
+      if (card) cards.push({ ...card, quantity })
       else notFound.push(name)
-    }
+    })
     return cards
   }
 
-  const mainBoard = await resolve(request.mainBoard)
-  const sideBoard = await resolve(request.sideBoard)
-  const deck =
-    mainBoard.length || sideBoard.length
-      ? {
-          commanders: [],
-          mainBoard,
-          sideBoard,
-          tokens: collectTokens([...mainBoard, ...sideBoard])
-        }
-      : null
+  const commanders = resolve(request.commanders)
+  const mainBoard = resolve(request.mainBoard)
+  const sideBoard = resolve(request.sideBoard)
+  const cards = [...commanders, ...mainBoard, ...sideBoard]
+  const deck = cards.length
+    ? { commanders, mainBoard, sideBoard, tokens: collectTokens(cards) }
+    : null
   return { deck, notFound }
 }

@@ -5,10 +5,11 @@ import type { DeckList, DeckCard as ListCard } from '@home/shared'
 
 export type PileId = 'mainboard' | 'sideboard' | 'commander' | 'tokens' | 'double'
 
+/** Piles in the order the editor lists them (the Tabletop layout is in tabletop.ts). */
 export const PILES: readonly { id: PileId; title: string }[] = [
+  { id: 'commander', title: 'Commander' },
   { id: 'mainboard', title: 'Mainboard' },
   { id: 'sideboard', title: 'Sideboard' },
-  { id: 'commander', title: 'Commander' },
   { id: 'tokens', title: 'Tokens' },
   { id: 'double', title: 'Double-sided Cards' }
 ]
