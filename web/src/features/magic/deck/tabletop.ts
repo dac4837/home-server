@@ -58,9 +58,9 @@ export interface TtsSave {
 /** Piles in table order (left to right) and whether they are dealt face up. */
 const EXPORT_LAYOUT: readonly { pile: PileId; faceUp: boolean }[] = [
   { pile: 'mainboard', faceUp: false },
-  { pile: 'double', faceUp: true },
   { pile: 'commander', faceUp: true },
   { pile: 'tokens', faceUp: true },
+  { pile: 'double', faceUp: true },
   { pile: 'sideboard', faceUp: false }
 ]
 

@@ -43,6 +43,28 @@ describe('toTabletop', () => {
     })
   })
 
+  it('lays out mainboard, commander, tokens, double-sided cards, then sideboard', () => {
+    const deck: Deck = {
+      mainboard: [newCard({ name: 'Island', front: 'i.jpg' })],
+      sideboard: [newCard({ name: 'Negate', front: 'n.jpg' })],
+      commander: [newCard({ name: 'Atraxa', front: 'a.jpg' })],
+      tokens: [newCard({ name: 'Treasure', front: 't.jpg' })],
+      double: [newCard({ name: 'Delver', front: 'd1.jpg', back: 'd2.jpg' })]
+    }
+
+    const objects = toTabletop(deck, SITE).ObjectStates
+
+    expect(objects.map((object) => object.Nickname)).toEqual([
+      'Island',
+      'Atraxa',
+      'Treasure',
+      'Delver',
+      'Negate'
+    ])
+    const positions = objects.map((object) => Number(object.Transform.posX.toFixed(1)))
+    expect(positions).toEqual([0, 2.2, 4.4, 6.6, 8.8])
+  })
+
   it('exports the sideboard as its own face-down pile on the right', () => {
     const deck: Deck = {
       ...emptyDeck(),
@@ -77,7 +99,7 @@ describe('toTabletop', () => {
       ],
       tokens: [newCard({ name: 'Clue', front: 'https://i.imgur.com/clue.jpg' })]
     }
-    const [double, tokens] = toTabletop(deck, SITE).ObjectStates
+    const [tokens, double] = toTabletop(deck, SITE).ObjectStates
     expect(double).toMatchObject({
       CustomDeck: {
         1: {

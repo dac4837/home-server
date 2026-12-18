@@ -43,8 +43,8 @@ from Scryfall. Scryfall blocks TTS, so the images in deck files are served by th
   TTS needs full URLs. Other URLs are exported as they are.
 - Cards without a custom back use `DEFAULT_BACK` (an imgur URL); on import, that URL means "no
   back".
-- Export layout, left to right with 2.2 spacing: mainboard (face down), double, commander,
-  tokens (face up), sideboard (face down). Empty piles are skipped, and a one-card pile is
+- Export layout, left to right with 2.2 spacing: mainboard (face down), commander, tokens,
+  double (face up), sideboard (face down). Empty piles are skipped, and a one-card pile is
   exported as a single `CardCustom` object.
 - On import, piles are sorted by keywords in their title (`commander`, `token`, `double`,
   `sideboard`, otherwise mainboard). Double-encoded JSON from old clipboard exports is accepted.
