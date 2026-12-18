@@ -8,9 +8,9 @@ import { createGunzip } from 'node:zlib'
 import { CUSTOM_CARD_ART, type ScryfallCard } from '@home/shared'
 import { loadMagicBucketConfig, resolveDataPaths } from '../src/config.ts'
 import { downloadScryfallImage, scryfall, SCRYFALL_HEADERS } from '../src/lib/scryfallClient.ts'
-import { CARD_IMAGE_PREFIX } from '../src/services/cardImages.ts'
+import { CARD_IMAGE_PREFIX, LOW_RES_PREFIX } from '../src/services/cardImages.ts'
 import { createR2ObjectStore } from '../src/services/objectStore.ts'
-import { imagesToUpload, uploadImages } from './cardImageUpload.ts'
+import { imagesToUpload, lowResReplacements, uploadImages } from './cardImageUpload.ts'
 import { buildCardIndex } from './cardIndex.ts'
 
 const BULK_DATA_URL = 'https://api.scryfall.com/bulk-data'
@@ -45,8 +45,9 @@ async function downloadBulkCards(): Promise<ScryfallCard[]> {
 }
 
 const { cardIndex } = resolveDataPaths()
+const cards = await downloadBulkCards()
 const { index, printings } = await buildCardIndex(
-  await downloadBulkCards(),
+  cards,
   (part) => scryfall.getJson<ScryfallCard>(part.uri),
   CUSTOM_CARD_ART
 )
@@ -63,9 +64,16 @@ if (!bucketConfig) {
 } else {
   const bucket = createR2ObjectStore(bucketConfig)
   const existing = new Set(await bucket.listKeys(CARD_IMAGE_PREFIX))
-  const uploads = imagesToUpload(printings, existing)
+  const replacements = lowResReplacements(
+    await bucket.listKeys(LOW_RES_PREFIX),
+    new Map(cards.map((card) => [card.id, card]))
+  )
+  // a replacement already uploads its image, so it isn't uploaded twice
+  const planned = new Set([...existing, ...replacements.map((upload) => upload.key)])
+  const uploads = [...replacements, ...imagesToUpload(printings, planned)]
   console.log(
-    `${existing.size} images already in ${bucketConfig.bucket}; uploading ${uploads.length}`
+    `${existing.size} images already in ${bucketConfig.bucket}; uploading ${uploads.length}` +
+      ` (${replacements.length} replacing low-resolution copies)`
   )
 
   const { uploaded, failed } = await uploadImages(uploads, bucket, (url) =>

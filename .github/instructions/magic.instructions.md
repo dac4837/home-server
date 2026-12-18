@@ -66,11 +66,15 @@ from Scryfall. Scryfall blocks TTS, so the images in deck files are served by th
 - `routes/cardImages.ts` redirects them to a link into the private `R2_MAGIC_BUCKET` that
   expires after `settings.cardImages.linkTtlSeconds` (24 h); TTS caches the image under our URL.
   `services/cardImages.ts` copies an image from Scryfall (`/cards/<id>`, then the image) when
-  the bucket doesn't have it, and remembers which keys exist. Bucket keys are
+  the bucket doesn't have it, and remembers which high-resolution keys exist. Bucket keys are
   `normal/<front|back>/<id>.jpg`.
-- `npm run sync-cards` (cron) uploads the images of every printing in the card index, plus
-  tokens, that the bucket doesn't list yet. Low-resolution scans are skipped until Scryfall has
-  a better one. An image already uploaded is never replaced; delete it in R2 to refresh it.
+- **Low-resolution scans** (Scryfall's `image_status` other than `highres_scan`, common for
+  newly announced cards) are copied on demand under `lowres/normal/...` instead, and only used
+  until the high-resolution key exists.
+- `npm run sync-cards` (cron) uploads the high-resolution images of every printing in the card
+  index, plus tokens, that the bucket doesn't list yet. It also lists `lowres/` and, for each
+  card Scryfall now has a high-resolution scan of, uploads that and deletes the low-resolution
+  copy. A high-resolution image is never replaced; delete it in R2 to refresh it.
 - The web editor shows our hosted images (which also gets them into the bucket before export).
   The art picker previews come straight from Scryfall; only the printing picked switches to
   our path, so browsing printings uploads nothing.

@@ -1,10 +1,17 @@
 import { getCardImages, type ScryfallCard } from '@home/shared'
-import { CARD_IMAGE_TYPE, cardImageKey } from '../src/services/cardImages.ts'
+import {
+  CARD_IMAGE_TYPE,
+  cardImageKey,
+  isHighResScan,
+  parseCardImageKey
+} from '../src/services/cardImages.ts'
 import type { ObjectStore } from '../src/services/objectStore.ts'
 
 export interface ImageUpload {
   key: string
   url: string
+  /** A low-resolution copy to delete once this image is uploaded. */
+  replaces?: string
 }
 
 /**
@@ -14,7 +21,7 @@ export interface ImageUpload {
 export function imagesToUpload(printings: ScryfallCard[], existing: Set<string>): ImageUpload[] {
   const uploads: ImageUpload[] = []
   for (const card of printings) {
-    if (card.image_status !== 'highres_scan') continue
+    if (!isHighResScan(card)) continue
     const images = getCardImages(card)
     for (const side of ['front', 'back'] as const) {
       const url = images?.[side]
@@ -23,6 +30,25 @@ export function imagesToUpload(printings: ScryfallCard[], existing: Set<string>)
     }
   }
   return uploads
+}
+
+/**
+ * High-resolution images to replace the low-resolution copies the server made on demand
+ * (`lowResKeys`), for the cards Scryfall now has a better scan of. Cards missing from
+ * `cardsById` (the bulk data) are left alone.
+ */
+export function lowResReplacements(
+  lowResKeys: string[],
+  cardsById: ReadonlyMap<string, ScryfallCard>
+): ImageUpload[] {
+  return lowResKeys.flatMap((lowResKey) => {
+    const image = parseCardImageKey(lowResKey)
+    const card = image && cardsById.get(image.id)
+    const url = card && isHighResScan(card) ? getCardImages(card)?.[image.side] : undefined
+    return image && url
+      ? [{ key: cardImageKey(image.id, image.side), url, replaces: lowResKey }]
+      : []
+  })
 }
 
 /**
@@ -43,6 +69,7 @@ export async function uploadImages(
     for (let next = queue.shift(); next; next = queue.shift()) {
       try {
         await bucket.put(next.key, await download(next.url), CARD_IMAGE_TYPE)
+        if (next.replaces) await bucket.delete(next.replaces)
         if (++uploaded % 1000 === 0) console.log(`Uploaded ${uploaded} of ${uploads.length}`)
       } catch (err) {
         failed++

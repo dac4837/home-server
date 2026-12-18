@@ -50,7 +50,8 @@ Scryfall blocks Tabletop Simulator, so deck files load card images from this ser
 `/magic/<Scryfall id>?name=shock` (and `/magic/<id>/back` for double-faced cards). The server
 redirects to a link into a private R2 bucket that expires after 24 hours, copying the image from
 Scryfall first if the bucket doesn't have it yet. `npm run sync-cards` uploads most images ahead
-of time (one printing per card name plus tokens, about 4-5 GB, inside R2's free 10 GB).
+of time (one printing per card name plus tokens, about 4-5 GB, inside R2's free 10 GB), and
+replaces low-resolution scans (kept under `lowres/`) once Scryfall has a better one.
 
 1. Cloudflare dashboard -> R2: create a bucket (e.g. `home-magic`). Leave public access off (no
    r2.dev subdomain or custom domain: the signed links only work on R2's own endpoint).

@@ -50,6 +50,20 @@ describe('createR2ObjectStore', () => {
     expect(new Uint8Array(await request.arrayBuffer())).toEqual(new Uint8Array([1, 2]))
   })
 
+  it('deletes objects, treating a missing one as already gone', async () => {
+    const fetchFn = fakeFetch(
+      new Response(null, { status: 204 }),
+      new Response(null, { status: 404 }),
+      new Response('nope', { status: 403 })
+    )
+    const store = createR2ObjectStore(options, fetchFn)
+
+    await store.delete('lowres/k.jpg')
+    await store.delete('gone.jpg')
+    await expect(store.delete('x')).rejects.toThrow('403')
+    expect(requestAt(fetchFn, 0).method).toBe('DELETE')
+  })
+
   it('lists keys across pages', async () => {
     const page = (keys: string[], next?: string) =>
       new Response(

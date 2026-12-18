@@ -4,6 +4,8 @@ import { AwsClient } from 'aws4fetch'
 export interface ObjectStore {
   has(key: string): Promise<boolean>
   put(key: string, body: Uint8Array, contentType: string): Promise<void>
+  /** Removes an object; removing one that isn't there is not an error. */
+  delete(key: string): Promise<void>
   /** Every key that starts with `prefix`. */
   listKeys(prefix: string): Promise<string[]>
   /** A link anyone can download the object from until it expires. */
@@ -63,6 +65,11 @@ export function createR2ObjectStore(
         body
       })
       if (!response.ok) throw await failed(response, `PUT ${key}`)
+    },
+
+    async delete(key) {
+      const response = await send(objectUrl(key), { method: 'DELETE' })
+      if (!response.ok && response.status !== 404) throw await failed(response, `DELETE ${key}`)
     },
 
     async listKeys(prefix) {
