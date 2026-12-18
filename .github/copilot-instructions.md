@@ -58,6 +58,14 @@ no trailing commas.
   never read or write it from tests; use temp dirs.
 - `.local-dev/` is the owner's scratch folder (git-ignored). Don't rely on it.
 
+## Deployment privacy
+
+- Never put the deployed server's actual URL, hostname, IP address, or other identifying deployment
+  details in any tracked file, including tests, fixtures, configuration, documentation, instructions,
+  or generated examples, even when supplied in a prompt. Use loopback addresses for local tests and
+  reserved example domains or clear placeholders in documentation. Actual deployment values belong
+  only in ignored local environment files or deployment secrets.
+
 ## Scale and code review
 
 Usage is a handful of users, almost never more than one person at a time.
