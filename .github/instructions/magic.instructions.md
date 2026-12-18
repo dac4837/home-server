@@ -106,8 +106,9 @@ from Scryfall. Scryfall blocks TTS, so the images in deck files are served by th
 - One parser reads lists from every supported site (TappedOut, Wizards/MTG Arena, Moxfield,
   MTGGoldfish, mtg.wtf, Archidekt) without asking which one. A card line starts with a
   quantity (`4` or `4x`); any other line is a section header, and a header containing
-  "sideboard" starts the sideboard. With no header, a blank line after the first cards starts
-  the sideboard (MTGGoldfish). Archidekt tags a card `[Sideboard,...]` instead.
+  "sideboard" starts the sideboard. In a list with no section headers besides "Commander"
+  (MTGGoldfish), a blank line after the main deck's cards starts the sideboard; a blank line
+  always ends a Commander section. Archidekt tags a card `[Sideboard,...]` instead.
 - **Commanders** (there can be several) go in `DeckList.commanders`, which `deckFromList` puts in
   the commander pile. They are marked by a "Commander" header (TappedOut), a `[Commander...]` tag
   (Archidekt) or a `COMMANDER:` line prefix (mtg.wtf). Other sites don't mark them, so those
@@ -118,7 +119,8 @@ from Scryfall. Scryfall blocks TTS, so the images in deck files are served by th
 - A title line (TappedOut's `Name ...`, mtg.wtf's `// NAME: ...`) is returned as `name` and
   pre-fills the deck name on the page.
 - The endpoint is public and rate-limited, and accepts at most `settings.deckList.maxCards`
-  different names because each name missing from the card index is a Scryfall request.
+  different names (each name missing from the card index is a Scryfall request) and
+  `maxCopies` cards in total (each copy becomes its own card in the editor).
 
 ## AI photos
 

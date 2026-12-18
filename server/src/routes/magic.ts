@@ -10,7 +10,7 @@ import { buildDeck, countCardNames, notFoundMessage } from '../services/deckBuil
 import { parseDeckList } from '../services/deckListParser.ts'
 
 const { maxCount, maxFileBytes } = settings.magicPhotos
-const { maxCards } = settings.deckList
+const { maxCards, maxCopies } = settings.deckList
 
 function toImageInputs(files: Express.Multer.File[]): ImageInput[] {
   return files.map((file) => {
@@ -63,15 +63,17 @@ export function magicRouter(
     if (typeof list !== 'string' || !list.trim()) throw badRequest('Paste a deck list')
 
     const request = parseDeckList(list)
-    const cardCount =
-      request.commanders.length + request.mainBoard.length + request.sideBoard.length
-    if (!cardCount) {
+    const cards = [...request.commanders, ...request.mainBoard, ...request.sideBoard]
+    if (!cards.length) {
       throw badRequest(
         'No cards found. Each card line should start with a quantity, e.g. "4 Shock".'
       )
     }
-    if (cardCount > maxCards) {
+    if (new Set(cards.map((card) => card.name.toLowerCase())).size > maxCards) {
       throw badRequest(`Deck lists can have at most ${maxCards} different cards`)
+    }
+    if (cards.reduce((total, card) => total + card.quantity, 0) > maxCopies) {
+      throw badRequest(`Deck lists can have at most ${maxCopies} cards in total`)
     }
 
     const { deck, notFound } = await buildDeck(request, catalog)

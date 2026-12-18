@@ -129,6 +129,17 @@ describe('parseDeckList', () => {
     expect(sideBoard.map((card) => card.name)).toEqual(['Negate', 'Duress'])
   })
 
+  it('keeps cards under an explicit header in that section across blank lines', () => {
+    expect(parseDeckList('Deck\n1 Shock\n\n1 Island')).toMatchObject({
+      mainBoard: [{ name: 'Shock' }, { name: 'Island' }],
+      sideBoard: []
+    })
+    expect(parseDeckList('Commander\n1 Atraxa\n\nDeck\n\n1 Island')).toMatchObject({
+      mainBoard: [{ name: 'Island' }],
+      sideBoard: []
+    })
+  })
+
   it('ignores lines without a quantity and zero quantities', () => {
     expect(parseDeckList('Island\nSol Ring\n0 Negate')).toEqual({
       commanders: [],

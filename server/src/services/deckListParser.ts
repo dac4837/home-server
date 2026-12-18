@@ -37,9 +37,9 @@ export interface ParsedDeckList extends DeckRequest {
 
 /**
  * Parses a pasted deck list into card names and quantities. Sideboard cards follow a header
- * containing "sideboard" or, in MTGGoldfish lists (no headers), the first blank line after the
- * main deck. Commanders (there can be several) follow a "Commander" header or are marked on
- * their own line. Repeated names in a board are combined.
+ * containing "sideboard" or, in lists without section headers (MTGGoldfish), the first blank
+ * line after the main deck. Commanders (there can be several) follow a "Commander" header, which
+ * a blank line ends, or are marked on their own line. Repeated names in a board are combined.
  */
 export function parseDeckList(text: string): ParsedDeckList {
   const boards: Record<Board, Map<string, CardRequest>> = {
@@ -49,6 +49,9 @@ export function parseDeckList(text: string): ParsedDeckList {
   }
   let deckName: string | undefined
   let board: Board = 'mainBoard'
+  // once a list has headers (other than "Commander"), blank lines don't start the sideboard
+  let hasSections = false
+  // whether the current section has cards yet, so a blank line right after a header is ignored
   let seenCards = false
   let blankAfterCards = false
 
@@ -73,11 +76,16 @@ export function parseDeckList(text: string): ParsedDeckList {
       if (/sideboard/i.test(line)) board = 'sideBoard'
       else if (COMMANDER_HEADER.test(line)) board = 'commanders'
       else board = 'mainBoard'
+      if (board !== 'commanders') hasSections = true
+      seenCards = false
       blankAfterCards = false
       continue
     }
-    // without a header, a blank line ends the commander section, or the main deck (Goldfish)
-    if (blankAfterCards) board = board === 'commanders' ? 'mainBoard' : 'sideBoard'
+    // a blank line ends a commander section, and the main deck of a list without headers
+    if (blankAfterCards) {
+      if (board === 'commanders') board = 'mainBoard'
+      else if (!hasSections) board = 'sideBoard'
+    }
     blankAfterCards = false
     seenCards = true
 

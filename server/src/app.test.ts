@@ -163,6 +163,20 @@ describe('magic deck lists', () => {
     const oversized = await post(app, { list: tooMany })
     expect(oversized.status).toBe(400)
     expect(oversized.body.error).toContain('at most 250')
+
+    const huge = await post(app, { list: '4294967296 Shock' })
+    expect(huge.status).toBe(400)
+    expect(huge.body.error).toContain('at most 1000 cards in total')
+    expect((await post(app, { list: '600 Shock\n\nSideboard\n401 Shock' })).status).toBe(400)
+  })
+
+  it('counts a name in several boards once toward the limit', async () => {
+    const { app } = await setup()
+    const main = Array.from({ length: 200 }, (_, i) => `1 Card ${i}`)
+    const side = Array.from({ length: 51 }, (_, i) => `1 Card ${i}`)
+    const list = [...main, '', 'Sideboard', ...side].join('\n')
+
+    expect((await post(app, { list })).status).toBe(200)
   })
 })
 

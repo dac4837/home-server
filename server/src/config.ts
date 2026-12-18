@@ -14,8 +14,11 @@ const HOUR_SECONDS = 60 * 60
 export const settings = {
   uploads: { maxFileBytes: 100 * MB },
   magicPhotos: { maxCount: MAX_DECK_PHOTOS, maxFileBytes: 20 * MB },
-  /** Each distinct card name may cost a Scryfall request. */
-  deckList: { maxCards: 250 },
+  /**
+   * Each distinct card name may cost a Scryfall request; every copy becomes its own card in the
+   * editor.
+   */
+  deckList: { maxCards: 250, maxCopies: 1000 },
   messages: {
     nameLength: { min: 2, max: 100 },
     messageLength: { min: 5, max: 10_000 }
