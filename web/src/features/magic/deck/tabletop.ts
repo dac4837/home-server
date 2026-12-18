@@ -1,3 +1,4 @@
+import { cardImagePath, faceName, parseScryfallImageUrl } from '@home/shared'
 import { PILES, emptyDeck, newCard, type Card, type Deck, type PileId } from './model.ts'
 
 // Conversion between the editor's Deck and Tabletop Simulator saved-object JSON.
@@ -57,9 +58,10 @@ export interface TtsSave {
 /** Piles in table order (left to right) and whether they are dealt face up. */
 const EXPORT_LAYOUT: readonly { pile: PileId; faceUp: boolean }[] = [
   { pile: 'mainboard', faceUp: false },
-  { pile: 'double', faceUp: true },
   { pile: 'commander', faceUp: true },
-  { pile: 'tokens', faceUp: true }
+  { pile: 'tokens', faceUp: true },
+  { pile: 'double', faceUp: true },
+  { pile: 'sideboard', faceUp: false }
 ]
 
 const PILE_SPACING = 2.2
@@ -76,9 +78,13 @@ const transform = (posX: number, posY: number, faceUp: boolean): Transform => ({
   scaleZ: 1
 })
 
-const customDeckEntry = (card: Card): CustomDeckEntry => ({
-  FaceURL: card.front,
-  BackURL: card.back ?? DEFAULT_BACK,
+/** Tabletop Simulator needs full URLs, so our image paths (`/magic/...`) get the site's address. */
+const absoluteUrl = (url: string, siteUrl: string) =>
+  url.startsWith('/') ? new URL(url, siteUrl).href : url
+
+const customDeckEntry = (card: Card, siteUrl: string): CustomDeckEntry => ({
+  FaceURL: absoluteUrl(card.front, siteUrl),
+  BackURL: card.back ? absoluteUrl(card.back, siteUrl) : DEFAULT_BACK,
   NumHeight: 1,
   NumWidth: 1,
   BackIsHidden: true
@@ -87,7 +93,12 @@ const customDeckEntry = (card: Card): CustomDeckEntry => ({
 // TTS identifies a card as CustomDeck key * 100 (+ index within a sheet; ours are 1x1)
 const cardId = (slot: number) => slot * 100
 
-function toTtsObject(cards: Card[], title: string, position: Transform): TtsObject {
+function toTtsObject(
+  cards: Card[],
+  title: string,
+  position: Transform,
+  siteUrl: string
+): TtsObject {
   if (cards.length === 1) {
     const card = cards[0]!
     return {
@@ -95,7 +106,7 @@ function toTtsObject(cards: Card[], title: string, position: Transform): TtsObje
       CardID: cardId(1),
       Nickname: card.name,
       Description: title,
-      CustomDeck: { 1: customDeckEntry(card) },
+      CustomDeck: { 1: customDeckEntry(card, siteUrl) },
       Transform: position
     }
   }
@@ -113,20 +124,22 @@ function toTtsObject(cards: Card[], title: string, position: Transform): TtsObje
     })),
     DeckIDs: slots.map(cardId),
     CustomDeck: Object.fromEntries(
-      cards.map((card, index) => [slots[index], customDeckEntry(card)])
+      cards.map((card, index) => [slots[index], customDeckEntry(card, siteUrl)])
     ),
     Transform: position
   }
 }
 
-export function toTabletop(deck: Deck): TtsSave {
+/** `siteUrl` is this site's address, for the card images it serves. */
+export function toTabletop(deck: Deck, siteUrl: string): TtsSave {
   const piles = EXPORT_LAYOUT.filter(({ pile }) => deck[pile].length > 0)
   return {
     ObjectStates: piles.map(({ pile, faceUp }, index) =>
       toTtsObject(
         deck[pile],
         PILES.find((p) => p.id === pile)!.title,
-        transform(index * PILE_SPACING, 1, faceUp)
+        transform(index * PILE_SPACING, 1, faceUp),
+        siteUrl
       )
     )
   }
@@ -136,8 +149,19 @@ function pileForTitle(title: string): PileId {
   const normalized = title.toLowerCase()
   if (normalized.includes('commander')) return 'commander'
   if (normalized.includes('token')) return 'tokens'
+  // before "sideboard": our "Double-sided Cards" title also contains "side"
   if (normalized.includes('double')) return 'double'
+  if (normalized.includes('sideboard')) return 'sideboard'
   return 'mainboard'
+}
+
+/**
+ * Tabletop Simulator can no longer load Scryfall's images, so they are swapped for our copies
+ * (named after the card face). Any other URL is kept.
+ */
+function hostedImageUrl(url: string, cardName: string): string {
+  const image = parseScryfallImageUrl(url)
+  return image ? cardImagePath(image.id, image.side, faceName(cardName, image.side)) : url
 }
 
 function cardFromTts(card: TtsCard, customDeck: CustomDeck | undefined): Card | null {
@@ -147,8 +171,13 @@ function cardFromTts(card: TtsCard, customDeck: CustomDeck | undefined): Card | 
   if ((entry.NumWidth ?? 1) * (entry.NumHeight ?? 1) > 1) {
     throw new DeckFormatError('Decks that use card image sheets are not supported')
   }
+  const name = card.Nickname ?? ''
   const back = entry.BackURL && entry.BackURL !== DEFAULT_BACK ? entry.BackURL : undefined
-  return newCard({ name: card.Nickname ?? '', front: entry.FaceURL, back })
+  return newCard({
+    name,
+    front: hostedImageUrl(entry.FaceURL, name),
+    back: back && hostedImageUrl(back, name)
+  })
 }
 
 function parseSave(json: unknown): TtsSave {
@@ -159,7 +188,10 @@ function parseSave(json: unknown): TtsSave {
   return { ObjectStates: objects }
 }
 
-/** Reads a Tabletop Simulator deck file, sorting piles into the editor's buckets by name. */
+/**
+ * Reads a Tabletop Simulator deck file, sorting piles into the editor's buckets by name and
+ * replacing Scryfall image URLs with ours.
+ */
 export function fromTabletop(json: unknown): Deck {
   const deck = emptyDeck()
   for (const object of parseSave(json).ObjectStates) {

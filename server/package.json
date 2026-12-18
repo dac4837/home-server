@@ -5,12 +5,13 @@
   "scripts": {
     "start": "node --env-file-if-exists=.env src/index.ts",
     "dev": "node --env-file-if-exists=.env --watch src/index.ts",
-    "build-cache": "node --env-file-if-exists=.env scripts/build-card-cache.ts",
+    "sync-cards": "node --env-file-if-exists=.env scripts/sync-cards.ts",
     "typecheck": "tsc -p ."
   },
   "dependencies": {
     "@google/genai": "^3.7.0",
     "@home/shared": "*",
+    "aws4fetch": "^1.0.20",
     "express": "^5.3.0",
     "express-rate-limit": "^8.7.5",
     "helmet": "^8.3.0",

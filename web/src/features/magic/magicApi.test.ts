@@ -1,9 +1,24 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { searchPrintings } from './magicApi.ts'
+import { deckFromPastedList, searchPrintings } from './magicApi.ts'
 
 const page = (body: object) => new Response(JSON.stringify(body), { status: 200 })
 
 afterEach(() => vi.unstubAllGlobals())
+
+describe('deckFromPastedList', () => {
+  it('posts the list as JSON', async () => {
+    const body = { message: '', deck: null }
+    const fetch = vi.fn().mockResolvedValue(page(body))
+    vi.stubGlobal('fetch', fetch)
+
+    expect(await deckFromPastedList('4 Shock')).toEqual(body)
+    expect(fetch).toHaveBeenCalledWith('/api/magic/deck-from-list', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ list: '4 Shock' })
+    })
+  })
+})
 
 describe('searchPrintings', () => {
   it('follows next_page until has_more is false', async () => {

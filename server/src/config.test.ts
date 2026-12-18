@@ -1,6 +1,6 @@
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { loadConfig, settings } from './config.ts'
+import { loadConfig, loadMagicBucketConfig, settings } from './config.ts'
 
 const baseEnv = {
   PORT: '8080',
@@ -8,7 +8,18 @@ const baseEnv = {
   ALLOWED_USERS: ' a@x.com, ,B@y.com ',
   MESSAGE_RECIPIENTS: ' james, ,anna '
 }
-const aiEnv = { ...baseEnv, GEMINI_API_KEY: 'key', AI_MODEL_NAME: 'model-x', AI_PROMPT: 'list cards' }
+const r2Env = {
+  R2_ACCOUNT_ID: 'acct',
+  R2_MAGIC_BUCKET: 'home-magic',
+  R2_MAGIC_ACCESS_KEY_ID: 'id',
+  R2_MAGIC_SECRET_ACCESS_KEY: 'secret'
+}
+const aiEnv = {
+  ...baseEnv,
+  GEMINI_API_KEY: 'key',
+  AI_MODEL_NAME: 'model-x',
+  AI_PROMPT: 'list cards'
+}
 
 describe('loadConfig', () => {
   it('parses required settings', () => {
@@ -19,9 +30,12 @@ describe('loadConfig', () => {
     expect(config.trustProxy).toBe(false)
   })
 
-  it.each(['PORT', 'CLIENT_ID', 'ALLOWED_USERS', 'MESSAGE_RECIPIENTS'])('fails fast without %s', (name) => {
-    expect(() => loadConfig({ ...baseEnv, [name]: '' })).toThrow(name)
-  })
+  it.each(['PORT', 'CLIENT_ID', 'ALLOWED_USERS', 'MESSAGE_RECIPIENTS'])(
+    'fails fast without %s',
+    (name) => {
+      expect(() => loadConfig({ ...baseEnv, [name]: '' })).toThrow(name)
+    }
+  )
 
   it('rejects a non-numeric port', () => {
     expect(() => loadConfig({ ...baseEnv, PORT: 'abc' })).toThrow('PORT')
@@ -51,4 +65,24 @@ describe('loadConfig', () => {
   it.each(['AI_MODEL_NAME', 'AI_PROMPT'])('fails fast without %s when AI is enabled', (name) => {
     expect(() => loadConfig({ ...aiEnv, [name]: '' })).toThrow(name)
   })
+
+  it('disables card images without an R2 bucket', () => {
+    expect(loadConfig(baseEnv).magicBucket).toBeNull()
+  })
+
+  it('reads the R2 bucket for card images', () => {
+    expect(loadConfig({ ...baseEnv, ...r2Env }).magicBucket).toEqual({
+      accountId: 'acct',
+      bucket: 'home-magic',
+      accessKeyId: 'id',
+      secretAccessKey: 'secret'
+    })
+  })
+
+  it.each(['R2_ACCOUNT_ID', 'R2_MAGIC_ACCESS_KEY_ID', 'R2_MAGIC_SECRET_ACCESS_KEY'])(
+    'fails fast without %s when the bucket is set',
+    (name) => {
+      expect(() => loadMagicBucketConfig({ ...r2Env, [name]: '' })).toThrow(name)
+    }
+  )
 })

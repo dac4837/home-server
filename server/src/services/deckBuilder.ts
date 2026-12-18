@@ -6,6 +6,12 @@ export interface CardRequest {
   quantity: number
 }
 
+export interface DeckRequest {
+  commanders: CardRequest[]
+  mainBoard: CardRequest[]
+  sideBoard: CardRequest[]
+}
+
 export interface DeckBuildResult {
   deck: DeckList | null
   notFound: string[]
@@ -32,22 +38,34 @@ export function collectTokens(cards: DeckCard[]): Token[] {
   )
 }
 
+/** Lists the cards that couldn't be found, or '' if there are none. */
+export const notFoundMessage = (notFound: string[]) =>
+  notFound.length ? `Could not find: ${notFound.join(', ')}.` : ''
+
 /** Resolves card names to images. Unknown names are reported rather than failing the deck. */
 export async function buildDeck(
-  requests: CardRequest[],
+  request: DeckRequest,
   catalog: CardCatalog
 ): Promise<DeckBuildResult> {
-  const mainBoard: DeckCard[] = []
   const notFound: string[] = []
 
-  for (const { name, quantity } of requests) {
-    const metadata = await catalog.lookup(name)
-    if (metadata) mainBoard.push({ ...metadata, quantity })
-    else notFound.push(name)
-  }
+  // one lookup for the whole deck, so the catalog can fetch what it lacks in a batch
+  const groups = [request.commanders, request.mainBoard, request.sideBoard]
+  const found = await catalog.lookupAll(groups.flat().map(({ name }) => name))
 
-  const deck = mainBoard.length
-    ? { commanders: [], mainBoard, tokens: collectTokens(mainBoard) }
+  const resolve = (requests: CardRequest[]): DeckCard[] =>
+    requests.flatMap(({ name, quantity }) => {
+      const card = found.get(name)
+      if (!card) notFound.push(name)
+      return card ? [{ ...card, quantity }] : []
+    })
+
+  const commanders = resolve(request.commanders)
+  const mainBoard = resolve(request.mainBoard)
+  const sideBoard = resolve(request.sideBoard)
+  const cards = [...commanders, ...mainBoard, ...sideBoard]
+  const deck = cards.length
+    ? { commanders, mainBoard, sideBoard, tokens: collectTokens(cards) }
     : null
   return { deck, notFound }
 }

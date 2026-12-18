@@ -1,8 +1,10 @@
 import express, { type RequestHandler } from 'express'
 import helmet from 'helmet'
+import { CARD_IMAGE_PATH } from '@home/shared'
 import { settings } from './config.ts'
 import { errorHandler } from './middleware/errorHandler.ts'
 import { hourlyRateLimit } from './middleware/rateLimit.ts'
+import { cardImagesRouter } from './routes/cardImages.ts'
 import { publicFilesRouter, secureFilesRouter } from './routes/files.ts'
 import { magicRouter } from './routes/magic.ts'
 import { messagesRouter } from './routes/messages.ts'
@@ -11,6 +13,7 @@ import { santaRouter } from './routes/santa.ts'
 import { staticRouter } from './routes/static.ts'
 import { uploadsRouter } from './routes/uploads.ts'
 import type { CardCatalog } from './services/cardCatalog.ts'
+import type { CardImageStore } from './services/cardImages.ts'
 import type { CardRecognizer } from './services/cardRecognizer.ts'
 import type { FileStore } from './services/fileStore.ts'
 import type { MessageStore } from './services/messageStore.ts'
@@ -27,6 +30,7 @@ export interface AppDependencies {
   messages: MessageStore
   catalog: CardCatalog
   recognizer: CardRecognizer | null
+  cardImages: CardImageStore | null
   santa: SantaStore
   redirects: ReadonlyMap<string, string>
 }
@@ -54,8 +58,12 @@ export function createApp(deps: AppDependencies): express.Express {
   app.use('/api/messages', messagesRouter(deps.messages, hourlyRateLimit(limits.messages)))
   app.use(
     '/api/magic',
-    magicRouter(deps.catalog, deps.recognizer, hourlyRateLimit(limits.aiPhotos))
+    magicRouter(deps.catalog, deps.recognizer, {
+      photos: hourlyRateLimit(limits.aiPhotos),
+      lists: hourlyRateLimit(limits.deckLists)
+    })
   )
+  app.use(CARD_IMAGE_PATH, cardImagesRouter(deps.cardImages, hourlyRateLimit(limits.cardImages)))
   app.use('/files', publicFilesRouter(deps.publicFiles))
   app.use(santaRouter(deps.santa))
   app.use(redirectsRouter(deps.redirects))

@@ -35,12 +35,15 @@ applyTo: 'web/**'
   one-off values.
 - Environment variables use the `VITE_` prefix and must be declared in `src/vite-env.d.ts` and
   `web/.env.example`.
+- The page title (`__SITE_NAME__` in `index.html`) and `/manifest.json` are generated from
+  `VITE_SITE_NAME` by the `site-metadata` plugin in `vite.config.ts`, so the site's name stays
+  out of tracked files. Don't add a `public/manifest.json`.
 
 ## Dev server and tests
 
 - `npm run dev` (at the repo root) runs the API on :8080 and Vite on :3000. Vite proxies
-  `/api` and `^/files/.+` (public downloads). `/files` itself is a React page, so don't proxy
-  it.
+  `/api`, `^/files/.+` (public downloads) and `^/magic/.+` (card images). `/files` and `/magic`
+  themselves are React pages, so don't proxy them.
 - Tests run under jsdom with Testing Library (`src/test/setup.ts`). Prefer role- and
   label-based queries. Stub `fetch` with `vi.stubGlobal` and call `vi.unstubAllGlobals()`
   afterwards.

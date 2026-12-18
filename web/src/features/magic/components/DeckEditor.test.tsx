@@ -41,6 +41,24 @@ describe('DeckEditor', () => {
     expect(within(pile('Mainboard')).getAllByText('Island')).toHaveLength(3)
   })
 
+  it('adds a double-sided card to the sideboard with a flippable copy', async () => {
+    render(<Harness initial={emptyDeck()} />)
+
+    await userEvent.click(screen.getByRole('button', { name: 'Add Card' }))
+    await userEvent.type(screen.getByLabelText('Name'), 'Delver of Secrets')
+    await userEvent.type(screen.getByLabelText('Front image URL'), 'front.jpg')
+    await userEvent.type(screen.getByLabelText('Back image URL (optional)'), 'back.jpg')
+    await userEvent.selectOptions(screen.getByLabelText('Pile'), 'Sideboard')
+    expect(screen.getByText(/A double-sided copy will also be added/)).toBeInTheDocument()
+    await userEvent.click(
+      within(screen.getByRole('complementary')).getByRole('button', { name: 'Add Card' })
+    )
+
+    expect(screen.getByRole('status')).toHaveTextContent('Added "Delver of Secrets" to Sideboard')
+    expect(within(pile('Sideboard')).queryByAltText('Delver of Secrets back')).toBeNull()
+    expect(within(pile('Double-sided')).getByAltText('Delver of Secrets back')).toBeInTheDocument()
+  })
+
   it('requires a name and front image', async () => {
     render(<Harness initial={emptyDeck()} />)
     await userEvent.click(screen.getByRole('button', { name: 'Add Card' }))
@@ -60,6 +78,20 @@ describe('DeckEditor', () => {
 
     expect(within(pile('Commander')).getByText('Atraxa')).toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: /Mainboard/ })).not.toBeInTheDocument()
+  })
+
+  it('lists the Commander pile first', () => {
+    const deck: Deck = {
+      ...emptyDeck(),
+      mainboard: [newCard({ name: 'Island', front: 'i.jpg' })],
+      sideboard: [newCard({ name: 'Negate', front: 'n.jpg' })],
+      commander: [newCard({ name: 'Atraxa', front: 'a.jpg' })],
+      tokens: [newCard({ name: 'Treasure', front: 't.jpg' })]
+    }
+    render(<Harness initial={deck} />)
+
+    const titles = screen.getAllByRole('heading', { level: 4 }).map((h) => h.textContent)
+    expect(titles).toEqual(['Commander (1)', 'Mainboard (1)', 'Sideboard (1)', 'Tokens (1)'])
   })
 
   it('removes a card', async () => {

@@ -1,6 +1,6 @@
 import fs from 'node:fs/promises'
 import path from 'node:path'
-import type { RequestHandler } from 'express'
+import type { Express, RequestHandler } from 'express'
 import request from 'supertest'
 import { describe, expect, it, vi } from 'vitest'
 import { createApp, type AppDependencies } from './app.ts'
@@ -32,8 +32,12 @@ async function setup(overrides: Partial<AppDependencies> = {}) {
     secureFiles: createLocalFileStore(path.join(dir, 'secure')),
     publicFiles: createLocalFileStore(path.join(dir, 'public')),
     messages: { recipients: ['james'], save: vi.fn() },
-    catalog: { lookup: async (name) => ({ name, front: `${name}.jpg` }) },
+    catalog: {
+      lookupAll: async (names) =>
+        new Map(names.map((name) => [name, { name, front: `${name}.jpg` }]))
+    },
     recognizer: null,
+    cardImages: null,
     santa: { getElf: vi.fn(), getList: vi.fn(), saveList: vi.fn() },
     redirects: new Map([['google', 'https://google.com']]),
     ...overrides
@@ -114,6 +118,97 @@ describe('magic photos', () => {
       .attach('photos', Buffer.from('x'), 'notes.txt')
     expect(res.status).toBe(400)
     expect(recognizer.recognize).not.toHaveBeenCalled()
+  })
+})
+
+describe('magic deck lists', () => {
+  const post = (app: Express, body: object) =>
+    request(app).post('/api/magic/deck-from-list').send(body)
+
+  it('builds a deck with a sideboard and reports unknown cards', async () => {
+    const { app } = await setup({
+      catalog: {
+        lookupAll: async (names) =>
+          new Map(
+            names
+              .filter((name) => name !== 'Notacard')
+              .map((name) => [name, { name, front: `${name}.jpg` }])
+          )
+      }
+    })
+
+    const res = await post(app, {
+      list: 'Name My Burn Deck\nCommander\n1 Atraxa\n\nDeck\n4x Shock (M21) 159\n1 Notacard\n\nSideboard\n2 Negate'
+    })
+
+    expect(res.status).toBe(200)
+    expect(res.body.deck.commanders).toEqual([{ name: 'Atraxa', front: 'Atraxa.jpg', quantity: 1 }])
+    expect(res.body.deck.mainBoard).toEqual([{ name: 'Shock', front: 'Shock.jpg', quantity: 4 }])
+    expect(res.body.deck.sideBoard).toEqual([{ name: 'Negate', front: 'Negate.jpg', quantity: 2 }])
+    expect(res.body.message).toBe('Could not find: Notacard.')
+    expect(res.body.name).toBe('My Burn Deck')
+  })
+
+  it('rejects missing, empty and oversized lists', async () => {
+    const { app } = await setup()
+
+    expect((await post(app, {})).status).toBe(400)
+    expect((await post(app, { list: '   ' })).status).toBe(400)
+
+    const noCards = await post(app, { list: 'Deck\nSideboard' })
+    expect(noCards.status).toBe(400)
+    expect(noCards.body.error).toContain('start with a quantity')
+
+    const tooMany = Array.from({ length: 251 }, (_, i) => `1 Card ${i}`).join('\n')
+    const oversized = await post(app, { list: tooMany })
+    expect(oversized.status).toBe(400)
+    expect(oversized.body.error).toContain('at most 250')
+
+    const huge = await post(app, { list: '4294967296 Shock' })
+    expect(huge.status).toBe(400)
+    expect(huge.body.error).toContain('at most 1000 cards in total')
+    expect((await post(app, { list: '600 Shock\n\nSideboard\n401 Shock' })).status).toBe(400)
+  })
+
+  it('counts a name in several boards once toward the limit', async () => {
+    const { app } = await setup()
+    const main = Array.from({ length: 200 }, (_, i) => `1 Card ${i}`)
+    const side = Array.from({ length: 51 }, (_, i) => `1 Card ${i}`)
+    const list = [...main, '', 'Sideboard', ...side].join('\n')
+
+    expect((await post(app, { list })).status).toBe(200)
+  })
+})
+
+describe('magic card images', () => {
+  const SHOCK = 'f9b2ff2a-6dfe-4635-8da2-22d525e82b94'
+
+  it('redirects to a short-lived link, ignoring the name', async () => {
+    const linkFor = vi.fn(async (id: string, side: string) => `https://r2.example/${side}/${id}`)
+    const { app } = await setup({ cardImages: { linkFor } })
+
+    const front = await request(app).get(`/magic/${SHOCK}?name=shock`)
+    expect(front.status).toBe(302)
+    expect(front.headers.location).toBe(`https://r2.example/front/${SHOCK}`)
+    expect(front.headers['cache-control']).toBe('private, max-age=3600')
+
+    const back = await request(app).get(`/magic/${SHOCK}/back`)
+    expect(back.headers.location).toBe(`https://r2.example/back/${SHOCK}`)
+  })
+
+  it('returns 404 for unknown cards and ids that are not Scryfall ids', async () => {
+    const linkFor = vi.fn(async () => null)
+    const { app } = await setup({ cardImages: { linkFor } })
+
+    expect((await request(app).get(`/magic/${SHOCK}/back`)).status).toBe(404)
+    expect((await request(app).get('/magic/..%2Fsecret')).status).toBe(404)
+    expect(linkFor).toHaveBeenCalledOnce()
+  })
+
+  it('returns 503 when R2 is not configured, but still serves the /magic page', async () => {
+    const { app } = await setup()
+    expect((await request(app).get(`/magic/${SHOCK}`)).status).toBe(503)
+    expect((await request(app).get('/magic')).text).toBe('<html>app</html>')
   })
 })
 

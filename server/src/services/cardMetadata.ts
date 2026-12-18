@@ -1,6 +1,8 @@
 import {
-  getCardImages,
+  CUSTOM_CARD_ART,
   getTokenParts,
+  hostedCardImages,
+  hostedImagePaths,
   type CardMetadata,
   type ScryfallCard,
   type ScryfallRelatedCard,
@@ -9,26 +11,32 @@ import {
 
 export type TokenResolver = (part: ScryfallRelatedCard) => Promise<ScryfallCard | null>
 
-/** Shape stored in card-cache.json (keyed by card name). */
-export interface CachedCard extends CardMetadata {
-  oracle_id?: string
-}
-
 export function toToken(card: ScryfallCard): Token | null {
-  const images = getCardImages(card)
+  const images = hostedCardImages(card)
   return images ? { name: card.name, ...images } : null
 }
 
-/** Converts a Scryfall card into the metadata we store and return, resolving related tokens. */
+/** Swaps in the card's preferred printing from `CUSTOM_CARD_ART`, if any (tokens are kept). */
+export function withCustomArt(
+  card: CardMetadata,
+  customArt: Record<string, string> = CUSTOM_CARD_ART
+): CardMetadata {
+  const id = customArt[card.name]
+  return id ? { ...card, ...hostedImagePaths(id, card.name, Boolean(card.back)) } : card
+}
+
+/**
+ * Converts a Scryfall card into the metadata we store and return (with images served by this
+ * server), resolving related tokens.
+ */
 export async function toCardMetadata(
   card: ScryfallCard,
   resolveToken: TokenResolver
-): Promise<CachedCard | null> {
-  const images = getCardImages(card)
+): Promise<CardMetadata | null> {
+  const images = hostedCardImages(card)
   if (!images) return null
 
-  const metadata: CachedCard = { name: card.name, ...images }
-  if (card.oracle_id) metadata.oracle_id = card.oracle_id
+  const metadata: CardMetadata = { name: card.name, ...images }
 
   const tokenParts = getTokenParts(card)
   if (tokenParts.length) {

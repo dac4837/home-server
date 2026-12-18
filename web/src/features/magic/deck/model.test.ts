@@ -23,6 +23,7 @@ describe('deckFromList', () => {
         { name: 'Island', front: 'island.jpg', quantity: 2 },
         { name: 'Delver', front: 'd1.jpg', back: 'd2.jpg', quantity: 2 }
       ],
+      sideBoard: [],
       tokens: [{ name: 'Treasure', front: 't.jpg' }]
     }
 
@@ -33,7 +34,27 @@ describe('deckFromList', () => {
     expect(deck.double).toEqual([expect.objectContaining({ name: 'Delver', back: 'd2.jpg' })])
     expect(names(deck.commander)).toEqual(['Atraxa'])
     expect(names(deck.tokens)).toEqual(['Treasure'])
+    expect(deck.sideboard).toEqual([])
     expect(new Set([...deck.mainboard, ...deck.double].map((c) => c.id)).size).toBe(5)
+  })
+
+  it('treats double-faced sideboard cards like mainboard ones', () => {
+    const list: DeckList = {
+      commanders: [],
+      mainBoard: [{ name: 'Shock', front: 's.jpg', quantity: 4 }],
+      sideBoard: [
+        { name: 'Negate', front: 'n.jpg', quantity: 2 },
+        { name: 'Shatterskull', front: 'f.jpg', back: 'b.jpg', quantity: 2 }
+      ],
+      tokens: []
+    }
+
+    const deck = deckFromList(list)
+
+    expect(names(deck.sideboard)).toEqual(['Negate', 'Negate', 'Shatterskull', 'Shatterskull'])
+    expect(deck.sideboard.every((card) => card.back === undefined)).toBe(true)
+    expect(deck.double).toEqual([expect.objectContaining({ name: 'Shatterskull', back: 'b.jpg' })])
+    expect(deck.mainboard).toHaveLength(4)
   })
 })
 
@@ -51,6 +72,22 @@ describe('addCards', () => {
     ])
     expect(deck.double).toEqual([expect.objectContaining({ name: 'Delver', back: 'b' })])
     expect(cardCount(deck)).toBe(3)
+  })
+
+  it('adds a flippable copy when a double-sided card goes in the sideboard', () => {
+    const deck = addCards(emptyDeck(), 'sideboard', { name: 'Delver', front: 'a', back: 'b' }, 2)
+    expect(deck.sideboard.map(({ name, front, back }) => ({ name, front, back }))).toEqual([
+      { name: 'Delver', front: 'a', back: undefined },
+      { name: 'Delver', front: 'a', back: undefined }
+    ])
+    expect(deck.double).toEqual([expect.objectContaining({ name: 'Delver', back: 'b' })])
+    expect(deck.mainboard).toEqual([])
+  })
+
+  it('keeps the back when a double-sided card goes in another pile', () => {
+    const deck = addCards(emptyDeck(), 'commander', { name: 'Esika', front: 'a', back: 'b' })
+    expect(deck.commander).toEqual([expect.objectContaining({ name: 'Esika', back: 'b' })])
+    expect(deck.double).toEqual([])
   })
 
   it('does not mutate the original deck', () => {
@@ -77,6 +114,13 @@ describe('editing', () => {
     const moved = updateCard(deck, id, { name: 'Sol Ring', front: 'sol.jpg' }, 'commander')
     expect(moved.mainboard).toEqual([])
     expect(findCard(moved, id)?.pile).toBe('commander')
+  })
+
+  it('moves a card to the sideboard', () => {
+    const { deck, id } = setup()
+    const moved = updateCard(deck, id, { name: 'Sol Ring', front: 'sol.jpg' }, 'sideboard')
+    expect(moved.mainboard).toEqual([])
+    expect(moved.sideboard).toEqual([{ id, name: 'Sol Ring', front: 'sol.jpg' }])
   })
 
   it('removes a card', () => {

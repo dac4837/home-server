@@ -16,8 +16,11 @@ applyTo: 'server/**'
   exported separately so they can be unit tested (e.g. `validateMessage`, `countCardNames`).
 - `src/lib/*.ts`: small generic helpers (safe paths, upload names, env parsing, HTTP errors).
 - `src/middleware/*.ts`: auth, the error handler, rate limiting.
-- `scripts/`: cron jobs (`build-card-cache.ts`). They may use `resolveDataPaths()` but not
-  `loadConfig()`, which requires the full web-server environment.
+- `scripts/`: cron jobs (`sync-cards.ts`). They may use `resolveDataPaths()` and
+  `loadMagicBucketConfig()` but not `loadConfig()`, which requires the full web-server
+  environment.
+- `src/services/objectStore.ts`: `ObjectStore`, a Cloudflare R2 bucket through its S3 API
+  (signed with `aws4fetch`). Each feature gets its own bucket and token.
 
 ## Errors
 
@@ -47,6 +50,7 @@ applyTo: 'server/**'
 ## Tests
 
 - `src/test-utils.ts` provides `makeTempDir()`, which is cleaned up after each test.
-- Mock `fetch` or Scryfall through the injectable `fetchJson`, and Gemini through the
-  `generateContent` parameter. Tests must never hit the network.
+- Mock `fetch`, Scryfall through the injectable `scryfall` client option, Gemini through the
+  `generateContent` parameter, and R2 with an in-memory `ObjectStore` (or a fake `fetch` for
+  `createR2ObjectStore`). Tests must never hit the network.
 - Auth tests sign real JWTs with `jose` and a local JWKS (see `middleware/auth.test.ts`).

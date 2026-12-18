@@ -32,12 +32,15 @@ export async function requestJson<T>(url: string, init?: RequestInit): Promise<T
   return (await (await request(url, init)).json()) as T
 }
 
+/** Request options that POST `body` as JSON. */
+export const jsonPost = (body: unknown): RequestInit => ({
+  method: 'POST',
+  headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify(body)
+})
+
 export function postJson(url: string, body: unknown): Promise<Response> {
-  return request(url, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body)
-  })
+  return request(url, jsonPost(body))
 }
 
 /** Readable error text for anything thrown by an API call. */
