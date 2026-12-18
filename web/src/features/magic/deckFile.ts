@@ -1,7 +1,10 @@
 import type { Deck } from './deck/model.ts'
 import { fromTabletop, toTabletop } from './deck/tabletop.ts'
 
-export const deckToJson = (deck: Deck) => JSON.stringify(toTabletop(deck))
+/** Card images in exported decks are served from here. */
+const SITE_URL = import.meta.env.VITE_PUBLIC_URL || window.location.origin
+
+export const deckToJson = (deck: Deck) => JSON.stringify(toTabletop(deck, SITE_URL))
 
 const MAX_FILE_NAME_LENGTH = 100
 
@@ -27,6 +30,3 @@ export function exportFileName(deckName: string, now = Date.now()): string {
 export async function readDeckFile(file: File): Promise<Deck> {
   return fromTabletop(JSON.parse(await file.text()))
 }
-
-/** Scryfall serves smaller renders at the same path with /small/ in place of /large/. */
-export const thumbnailUrl = (url: string) => url.replace('/large/', '/small/')

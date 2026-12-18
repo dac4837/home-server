@@ -8,7 +8,8 @@ the data directory layout. This file covers conventions and pitfalls.
 
 npm workspaces, TypeScript everywhere:
 
-- `shared/`: API contract types (`api.ts`), shared limits, Scryfall helpers. Imported as
+- `shared/`: API contract types (`api.ts`), shared limits, Scryfall helpers, preferred card
+  printings. Imported as
   `@home/shared`, straight from source (no build). Must stay runtime-agnostic: no `node:` or
   DOM imports.
 - `server/`: Express 5. `src/index.ts` wires real dependencies into `createApp()` (`src/app.ts`).
@@ -83,11 +84,16 @@ When reviewing or writing code, weigh findings by that:
     `javascript:`/`data:`/`vbscript:` values as a second layer. Don't loosen that.
 - Old URLs people use: `/files`, `/magic`, `/upload`, `/hi<name>`, `/files/<name>`, `/santa/<id>`,
   `/health`, and the redirect slugs in `redirects.json`.
+- Card image URLs baked into exported deck files: `/magic/<Scryfall id>` and
+  `/magic/<id>/back` (anything after `?` is ignored).
+- Cloud storage is split by feature: each gets its own R2 bucket and API token (card images use
+  `R2_MAGIC_*`), so one feature's credentials can't reach another's files.
 
 ## Roadmap (design with these in mind; don't build unless asked)
 
-- Files: folders, upload, delete, disk-space display, maybe S3/SFTP. Extend the `FileStore`
-  interface in `server/src/services/fileStore.ts`.
+- Files: folders, upload, delete, disk-space display, maybe SFTP. Extend the `FileStore`
+  interface in `server/src/services/fileStore.ts`. Secure files will move to their own R2 bucket
+  (with their own `R2_FILES_*` token) using `ObjectStore` from `services/objectStore.ts`.
 - Messages: more recipients (`/hi<name>`) and audio recordings.
 - Upload: require login and show free space.
 - Removed on purpose: tappedout deck scraping, and the old nested-directory support in

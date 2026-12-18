@@ -143,7 +143,10 @@ describe('MagicPage', () => {
     it('is filled in from the file name for an existing deck file', async () => {
       render(<MagicPage />)
       await userEvent.click(screen.getByRole('button', { name: 'An existing deck file' }))
-      const save = toTabletop({ ...emptyDeck(), tokens: [newCard({ name: 'Clue', front: 'c' })] })
+      const save = toTabletop(
+        { ...emptyDeck(), tokens: [newCard({ name: 'Clue', front: 'c' })] },
+        'https://example.com'
+      )
       const file = new File([JSON.stringify(save)], 'My Saved Deck.json', {
         type: 'application/json'
       })

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { deckNameFromFile, exportFileName, sanitizeFileName, thumbnailUrl } from './deckFile.ts'
+import { deckNameFromFile, exportFileName, sanitizeFileName } from './deckFile.ts'
 
 describe('exportFileName', () => {
   it('uses the deck name', () => {
@@ -48,17 +48,5 @@ describe('deckNameFromFile', () => {
     expect(deckNameFromFile('My Deck.json')).toBe('My Deck')
     expect(deckNameFromFile('deck.v2.json')).toBe('deck.v2')
     expect(deckNameFromFile('noextension')).toBe('noextension')
-  })
-})
-
-describe('thumbnailUrl', () => {
-  it('swaps Scryfall large images for small ones', () => {
-    expect(thumbnailUrl('https://cards.scryfall.io/large/front/a.jpg')).toBe(
-      'https://cards.scryfall.io/small/front/a.jpg'
-    )
-  })
-
-  it('leaves other URLs alone', () => {
-    expect(thumbnailUrl('https://i.imgur.com/x.jpeg')).toBe('https://i.imgur.com/x.jpeg')
   })
 })

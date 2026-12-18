@@ -1,4 +1,4 @@
-import { getCardImages, type ScryfallCard } from '@home/shared'
+import { getCardImages, hostedCardImages, type ScryfallCard } from '@home/shared'
 import { useEffect, useState } from 'react'
 import type { Card, CardFace } from '../deck/model.ts'
 import { searchPrintings } from '../magicApi.ts'
@@ -6,8 +6,9 @@ import { searchPrintings } from '../magicApi.ts'
 type State =
   { status: 'loading' } | { status: 'loaded'; printings: ScryfallCard[] } | { status: 'error' }
 
+// previews come straight from Scryfall; only the printing picked uses (and uploads) our copy
 function toCardFace(printing: ScryfallCard): CardFace | null {
-  const images = getCardImages(printing, 'large')
+  const images = hostedCardImages(printing)
   return images && { name: printing.name, ...images }
 }
 

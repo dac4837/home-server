@@ -2,8 +2,10 @@ import path from 'node:path'
 import { MAX_DECK_PHOTOS } from '@home/shared'
 import { listEnv, numberEnv, requiredEnv, type Env } from './lib/env.ts'
 import type { GeminiOptions } from './services/cardRecognizer.ts'
+import type { R2BucketOptions } from './services/objectStore.ts'
 
 const MB = 1024 * 1024
+const HOUR_SECONDS = 60 * 60
 
 /**
  * App settings that are the same on every machine. Change them here; modules import what they
@@ -19,8 +21,12 @@ export const settings = {
     messageLength: { min: 5, max: 10_000 }
   },
   santa: { maxItems: 100, maxIdLength: 64, maxTextLength: 2000 },
-  /** Per-IP limits for the public endpoints that write to disk or cost money. */
-  rateLimitsPerHour: { messages: 20, uploads: 30, aiPhotos: 30, deckLists: 60 },
+  cardImages: { linkTtlSeconds: 24 * HOUR_SECONDS, browserCacheSeconds: HOUR_SECONDS },
+  /**
+   * Per-IP limits for the public endpoints that write to disk or cost money. Card images are
+   * generous: Tabletop Simulator asks for every card in a deck at once, for every player.
+   */
+  rateLimitsPerHour: { messages: 20, uploads: 30, aiPhotos: 30, deckLists: 60, cardImages: 3000 },
   /** Used when the matching AI_* variable is not set. */
   aiDefaults: { temperature: 1, topP: 0.95, maxOutputTokens: 5000 }
 } as const
@@ -36,6 +42,8 @@ export interface Config {
   recipients: string[]
   /** null when GEMINI_API_KEY is not set (photo deck building disabled). */
   ai: GeminiOptions | null
+  /** null when R2_MAGIC_BUCKET is not set (card images for deck files disabled). */
+  magicBucket: R2BucketOptions | null
 }
 
 export interface DataPaths {
@@ -45,7 +53,7 @@ export interface DataPaths {
   messages: string
   elves: string
   santaClient: string
-  cardCache: string
+  cardIndex: string
   redirects: string
 }
 
@@ -65,7 +73,8 @@ export function loadConfig(env: Env = process.env): Config {
       allowedUsers: listEnv(env, 'ALLOWED_USERS')
     },
     recipients: listEnv(env, 'MESSAGE_RECIPIENTS'),
-    ai: loadAiConfig(env)
+    ai: loadAiConfig(env),
+    magicBucket: loadMagicBucketConfig(env)
   }
 }
 
@@ -83,8 +92,23 @@ export function resolveDataPaths(env: Env = process.env): DataPaths {
     messages: dataDir,
     elves: inData('elves'),
     santaClient: inData('santa-client'),
-    cardCache: inData('card-cache.json'),
+    cardIndex: inData('card-index.json'),
     redirects: inData('redirects.json')
+  }
+}
+
+/**
+ * The Cloudflare R2 bucket for card images, or null when R2_MAGIC_BUCKET is not set. Scripts
+ * use it too, so it doesn't need the rest of the web-server environment.
+ */
+export function loadMagicBucketConfig(env: Env = process.env): R2BucketOptions | null {
+  const bucket = env.R2_MAGIC_BUCKET?.trim()
+  if (!bucket) return null
+  return {
+    accountId: requiredEnv(env, 'R2_ACCOUNT_ID'),
+    bucket,
+    accessKeyId: requiredEnv(env, 'R2_MAGIC_ACCESS_KEY_ID'),
+    secretAccessKey: requiredEnv(env, 'R2_MAGIC_SECRET_ACCESS_KEY')
   }
 }
 

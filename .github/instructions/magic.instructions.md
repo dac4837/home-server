@@ -1,11 +1,12 @@
 ---
-applyTo: 'web/src/features/magic/**,server/src/services/card*.ts,server/src/services/deckBuilder.ts,server/src/routes/magic.ts,server/scripts/**,shared/src/**'
+applyTo: 'web/src/features/magic/**,server/src/services/card*.ts,server/src/services/deckBuilder.ts,server/src/routes/magic.ts,server/src/routes/cardImages.ts,server/scripts/**,shared/src/**'
 ---
 
 # Magic: The Gathering deck tools
 
-The `/magic` page builds deck files for the game Tabletop Simulator (TTS). Card images come
-from Scryfall.
+The `/magic` page builds deck files for the game Tabletop Simulator (TTS). Card data comes
+from Scryfall. Scryfall blocks TTS, so the images in deck files are served by this server (see
+"Card images" below).
 
 ## Data flow
 
@@ -37,6 +38,9 @@ from Scryfall.
 - Card objects are `Name: 'CardCustom'`; piles are `Name: 'DeckCustom'`.
 - CustomDeck key `n` corresponds to `CardID` `n * 100`. Every card gets its own 1x1 image
   entry. Decks that use image sheets (`NumWidth * NumHeight > 1`) are rejected on import.
+- Card images in the editor are usually our own paths (`/magic/<id>?name=...`); `toTabletop`
+  prefixes them with the site's address (`VITE_PUBLIC_URL`, else the page's origin), because
+  TTS needs full URLs. Other URLs are exported as they are.
 - Cards without a custom back use `DEFAULT_BACK` (an imgur URL); on import, that URL means "no
   back".
 - Export layout, left to right with 2.2 spacing: mainboard (face down), double, commander,
@@ -44,6 +48,8 @@ from Scryfall.
   exported as a single `CardCustom` object.
 - On import, piles are sorted by keywords in their title (`commander`, `token`, `double`,
   `sideboard`, otherwise mainboard). Double-encoded JSON from old clipboard exports is accepted.
+  Scryfall image URLs (any host or size) are replaced with our paths by the id in the URL, so
+  re-saving an old deck fixes it; custom URLs are kept.
 - **Deck name:** an optional field shown once a deck is loaded. It is the downloaded file's
   name (`exportFileName` in `deckFile.ts`, which strips characters invalid in file names), and
   without one the file is `deck-<timestamp>.json`. It starts from the list's title or the
@@ -51,26 +57,48 @@ from Scryfall.
 - Files we can't use throw `DeckFormatError`; `MagicPage` shows its message to the user and a
   generic one for anything else (e.g. invalid JSON).
 
+## Card images (Cloudflare R2)
+
+- Decks use Scryfall's `normal` image size. `hostedCardImages(card)` (`@home/shared`) gives a
+  card's image paths: `/magic/<Scryfall id>?name=<slug>` and `/magic/<id>/back?name=<slug>`.
+  Each printing (alternate art included) has its own id. The name is only for people reading
+  the URL. These URLs live on in exported deck files, so keep them working.
+- `routes/cardImages.ts` redirects them to a link into the private `R2_MAGIC_BUCKET` that
+  expires after `settings.cardImages.linkTtlSeconds` (24 h); TTS caches the image under our URL.
+  `services/cardImages.ts` copies an image from Scryfall (`/cards/<id>`, then the image) when
+  the bucket doesn't have it, and remembers which keys exist. Bucket keys are
+  `normal/<front|back>/<id>.jpg`.
+- `npm run sync-cards` (cron) uploads the images of every printing in the card index, plus
+  tokens, that the bucket doesn't list yet. Low-resolution scans are skipped until Scryfall has
+  a better one. An image already uploaded is never replaced; delete it in R2 to refresh it.
+- The web editor shows our hosted images (which also gets them into the bucket before export).
+  The art picker previews come straight from Scryfall; only the printing picked switches to
+  our path, so browsing printings uploads nothing.
+
 ## Scryfall
 
-- **Server lookups:** first `data/card-cache.json`, keyed by card name and looked up without
-  regard to case. It is reloaded when the file's modification time changes and is built
-  periodically (cron) by `npm run build-cache` from Scryfall bulk data. Preferred printings are set in
-  `server/scripts/customCardArt.ts`, and `Front // Back` cards are also indexed by each face
-  name. `buildDeck` looks the whole deck up in one `lookupAll` call. Names missing from the
-  cache are fetched together from Scryfall's `/cards/collection` (up to 75 per request, front
-  face names match), with their tokens in one more batch by id; only names that still don't
+- **Server lookups:** first `data/card-index.json`, keyed by card name and looked up without
+  regard to case, holding our image paths. It is reloaded when the file's modification time
+  changes and is built periodically (cron) by `npm run sync-cards` from Scryfall bulk data.
+  `Front // Back` cards are also indexed by each face name. `buildDeck` looks the whole deck
+  up in one `lookupAll` call. Names missing from the index are fetched together from
+  Scryfall's `/cards/collection` (up to 75 per request, front face names match), with their tokens in one more batch by id; only names that still don't
   match (typos) get a single fuzzy `/cards/named` search. Don't go back to one request per card:
-  a deck of new cards trips Scryfall's rate limit (HTTP 429). A stale cache causes exactly that,
-  so keep `npm run build-cache` on its cron.
+  a deck of new cards trips Scryfall's rate limit (HTTP 429). A stale index causes exactly that,
+  so keep `npm run sync-cards` on its cron.
+- **Preferred printings** (name -> Scryfall id) are in `CUSTOM_CARD_ART`
+  (`shared/src/customCardArt.ts`). `lookupAll` swaps them in for every card (`withCustomArt`),
+  from the index or from Scryfall, so deck lists and photos always use them; the art picker can
+  still change a card. The "Add Card" basic land buttons use them too, and `sync-cards` uploads
+  their images and fails on a name or id it can't find.
 - `lib/scryfallClient.ts` sends the User-Agent header Scryfall requires, spaces requests at
   least 100 ms apart, retries short 429 waits, and turns a long one into a 503 "try again in a
   minute" for the user.
 - **Web art picker:** queries `/cards/search` directly, following `next_page` until
   `has_more` is false.
-- Use `getCardImages(card, size)` from `@home/shared` for front/back URLs. Double-faced cards
-  keep their images on `card_faces`; split cards have faces but a single image on
-  `image_uris`. `thumbnailUrl()` swaps `/large/` for `/small/`.
+- Use `getCardImages(card, size)` from `@home/shared` for Scryfall's front/back URLs (default
+  `normal`) and `hostedCardImages(card)` for ours. Double-faced cards keep their images on
+  `card_faces`; split cards have faces but a single image on `image_uris`.
 
 ## Deck lists
 

@@ -37,6 +37,7 @@ async function setup(overrides: Partial<AppDependencies> = {}) {
         new Map(names.map((name) => [name, { name, front: `${name}.jpg` }]))
     },
     recognizer: null,
+    cardImages: null,
     santa: { getElf: vi.fn(), getList: vi.fn(), saveList: vi.fn() },
     redirects: new Map([['google', 'https://google.com']]),
     ...overrides
@@ -162,6 +163,38 @@ describe('magic deck lists', () => {
     const oversized = await post(app, { list: tooMany })
     expect(oversized.status).toBe(400)
     expect(oversized.body.error).toContain('at most 250')
+  })
+})
+
+describe('magic card images', () => {
+  const SHOCK = 'f9b2ff2a-6dfe-4635-8da2-22d525e82b94'
+
+  it('redirects to a short-lived link, ignoring the name', async () => {
+    const linkFor = vi.fn(async (id: string, side: string) => `https://r2.example/${side}/${id}`)
+    const { app } = await setup({ cardImages: { linkFor } })
+
+    const front = await request(app).get(`/magic/${SHOCK}?name=shock`)
+    expect(front.status).toBe(302)
+    expect(front.headers.location).toBe(`https://r2.example/front/${SHOCK}`)
+    expect(front.headers['cache-control']).toBe('private, max-age=3600')
+
+    const back = await request(app).get(`/magic/${SHOCK}/back`)
+    expect(back.headers.location).toBe(`https://r2.example/back/${SHOCK}`)
+  })
+
+  it('returns 404 for unknown cards and ids that are not Scryfall ids', async () => {
+    const linkFor = vi.fn(async () => null)
+    const { app } = await setup({ cardImages: { linkFor } })
+
+    expect((await request(app).get(`/magic/${SHOCK}/back`)).status).toBe(404)
+    expect((await request(app).get('/magic/..%2Fsecret')).status).toBe(404)
+    expect(linkFor).toHaveBeenCalledOnce()
+  })
+
+  it('returns 503 when R2 is not configured, but still serves the /magic page', async () => {
+    const { app } = await setup()
+    expect((await request(app).get(`/magic/${SHOCK}`)).status).toBe(503)
+    expect((await request(app).get('/magic')).text).toBe('<html>app</html>')
   })
 })
 

@@ -1,23 +1,23 @@
 import fs from 'node:fs/promises'
 import path from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
-import type { ScryfallCard } from '@home/shared'
+import { CUSTOM_CARD_ART, type ScryfallCard } from '@home/shared'
 import type { ScryfallClient } from '../lib/scryfallClient.ts'
 import { makeTempDir } from '../test-utils.ts'
 import { createCardCatalog } from './cardCatalog.ts'
 
-async function writeCache(dir: string, cache: object): Promise<string> {
-  const file = path.join(dir, 'card-cache.json')
-  await fs.writeFile(file, JSON.stringify(cache))
+async function writeIndex(dir: string, index: object): Promise<string> {
+  const file = path.join(dir, 'card-index.json')
+  await fs.writeFile(file, JSON.stringify(index))
   return file
 }
 
-const missingCache = async () => path.join(await makeTempDir(), 'missing.json')
+const missingIndex = async () => path.join(await makeTempDir(), 'missing.json')
 
 const scryfallCard = (name: string, extra: Partial<ScryfallCard> = {}): ScryfallCard => ({
-  id: `id-${name}`,
+  id: name.toLowerCase().replace(/\W+/g, '-'),
   name,
-  image_uris: { large: `${name}.jpg` },
+  image_uris: { normal: `${name}.jpg` },
   ...extra
 })
 
@@ -44,38 +44,38 @@ function fakeScryfall(cards: ScryfallCard[], urls: Record<string, ScryfallCard> 
 }
 
 // vi.fn() mocks lose the client's generic signatures, hence the cast
-const createCatalog = (cacheFile: string, scryfall: ReturnType<typeof fakeScryfall>) =>
-  createCardCatalog({ cacheFile, scryfall: scryfall as unknown as ScryfallClient })
+const createCatalog = (indexFile: string, scryfall: ReturnType<typeof fakeScryfall>) =>
+  createCardCatalog({ indexFile, scryfall: scryfall as unknown as ScryfallClient })
 
 describe('createCardCatalog', () => {
-  it('serves cached cards case-insensitively without calling Scryfall', async () => {
-    const cacheFile = await writeCache(await makeTempDir(), {
-      'Sol Ring': { name: 'Sol Ring', front: 'sol.jpg' }
+  it('serves indexed cards case-insensitively without calling Scryfall', async () => {
+    const indexFile = await writeIndex(await makeTempDir(), {
+      Shock: { name: 'Shock', front: 'shock.jpg' }
     })
     const scryfall = fakeScryfall([])
 
-    const cards = await createCatalog(cacheFile, scryfall).lookupAll(['sol ring'])
+    const cards = await createCatalog(indexFile, scryfall).lookupAll(['shock'])
 
-    expect(cards.get('sol ring')).toEqual({ name: 'Sol Ring', front: 'sol.jpg' })
+    expect(cards.get('shock')).toEqual({ name: 'Shock', front: 'shock.jpg' })
     expect(scryfall.postJson).not.toHaveBeenCalled()
     expect(scryfall.getJson).not.toHaveBeenCalled()
   })
 
-  it('fetches every uncached card in one batch, keyed by the names as given', async () => {
-    const cacheFile = await writeCache(await makeTempDir(), {
-      Island: { name: 'Island', front: 'island.jpg' }
+  it('fetches every card missing from the index in one batch, keyed by the names as given', async () => {
+    const indexFile = await writeIndex(await makeTempDir(), {
+      Ponder: { name: 'Ponder', front: 'ponder.jpg' }
     })
     const scryfall = fakeScryfall([scryfallCard('Spot'), scryfallCard('Worf')])
 
-    const cards = await createCatalog(cacheFile, scryfall).lookupAll([
+    const cards = await createCatalog(indexFile, scryfall).lookupAll([
       'Worf',
-      'Island',
+      'Ponder',
       'Spot',
       'Worf'
     ])
 
     expect([...cards].map(([name, card]) => [name, card.name])).toEqual([
-      ['Island', 'Island'],
+      ['Ponder', 'Ponder'],
       ['Worf', 'Worf'],
       ['Spot', 'Spot']
     ])
@@ -86,11 +86,11 @@ describe('createCardCatalog', () => {
     expect(scryfall.getJson).not.toHaveBeenCalled()
   })
 
-  it('splits more than 75 uncached names into several requests', async () => {
+  it('splits more than 75 missing names into several requests', async () => {
     const names = Array.from({ length: 80 }, (_, i) => `Card ${i}`)
     const scryfall = fakeScryfall(names.map((name) => scryfallCard(name)))
 
-    const cards = await createCatalog(await missingCache(), scryfall).lookupAll(names)
+    const cards = await createCatalog(await missingIndex(), scryfall).lookupAll(names)
 
     expect(cards.size).toBe(80)
     const sizes = scryfall.postJson.mock.calls.map(
@@ -113,19 +113,26 @@ describe('createCardCatalog', () => {
       treasure
     ])
 
-    const cards = await createCatalog(await missingCache(), scryfall).lookupAll([
+    const cards = await createCatalog(await missingIndex(), scryfall).lookupAll([
       'Smothering Tithe',
       'Pirate Hat'
     ])
 
-    const token = { name: 'Treasure', front: 'Treasure.jpg' }
+    const token = { name: 'Treasure', front: '/magic/treasure?name=treasure' }
     expect(cards).toEqual(
       new Map([
         [
           'Smothering Tithe',
-          { name: 'Smothering Tithe', front: 'Smothering Tithe.jpg', tokens: [token] }
+          {
+            name: 'Smothering Tithe',
+            front: '/magic/smothering-tithe?name=smothering-tithe',
+            tokens: [token]
+          }
         ],
-        ['Pirate Hat', { name: 'Pirate Hat', front: 'Pirate Hat.jpg', tokens: [token] }]
+        [
+          'Pirate Hat',
+          { name: 'Pirate Hat', front: '/magic/pirate-hat?name=pirate-hat', tokens: [token] }
+        ]
       ])
     )
     expect(scryfall.postJson).toHaveBeenCalledTimes(2)
@@ -139,7 +146,7 @@ describe('createCardCatalog', () => {
     // the fake only matches full names, so have it answer the face-name request directly
     scryfall.postJson.mockResolvedValueOnce({ data: [card] })
 
-    const cards = await createCatalog(await missingCache(), scryfall).lookupAll([
+    const cards = await createCatalog(await missingIndex(), scryfall).lookupAll([
       'Shatterskull Smashing'
     ])
 
@@ -155,7 +162,7 @@ describe('createCardCatalog', () => {
     const scryfall = fakeScryfall([])
     scryfall.postJson.mockResolvedValueOnce({ data: [stomp, adventure] })
 
-    const cards = await createCatalog(await missingCache(), scryfall).lookupAll([
+    const cards = await createCatalog(await missingIndex(), scryfall).lookupAll([
       'Stomp',
       'Bonecrusher Giant'
     ])
@@ -169,7 +176,7 @@ describe('createCardCatalog', () => {
       'https://api.scryfall.com/cards/named?fuzzy=Roiling%20Vorte': scryfallCard('Roiling Vortex')
     })
 
-    const cards = await createCatalog(await missingCache(), scryfall).lookupAll([
+    const cards = await createCatalog(await missingIndex(), scryfall).lookupAll([
       'Roiling Vorte',
       'Notacard'
     ])
@@ -181,24 +188,36 @@ describe('createCardCatalog', () => {
 
   it('makes no Scryfall requests for an empty list', async () => {
     const scryfall = fakeScryfall([])
-    const cards = await createCatalog(await missingCache(), scryfall).lookupAll([])
+    const cards = await createCatalog(await missingIndex(), scryfall).lookupAll([])
     expect(cards.size).toBe(0)
     expect(scryfall.postJson).not.toHaveBeenCalled()
   })
 
-  it('reloads the cache when the file changes', async () => {
+  it('reloads the index when the file changes', async () => {
     const dir = await makeTempDir()
-    const cacheFile = await writeCache(dir, {})
-    const catalog = createCatalog(cacheFile, fakeScryfall([]))
-    expect((await catalog.lookupAll(['Island'])).has('Island')).toBe(false)
+    const indexFile = await writeIndex(dir, {})
+    const catalog = createCatalog(indexFile, fakeScryfall([]))
+    expect((await catalog.lookupAll(['Ponder'])).has('Ponder')).toBe(false)
 
-    await writeCache(dir, { Island: { name: 'Island', front: 'island.jpg' } })
+    await writeIndex(dir, { Ponder: { name: 'Ponder', front: 'ponder.jpg' } })
     const later = new Date(Date.now() + 5000)
-    await fs.utimes(cacheFile, later, later)
+    await fs.utimes(indexFile, later, later)
 
-    expect((await catalog.lookupAll(['Island'])).get('Island')).toEqual({
-      name: 'Island',
-      front: 'island.jpg'
+    expect((await catalog.lookupAll(['Ponder'])).get('Ponder')).toEqual({
+      name: 'Ponder',
+      front: 'ponder.jpg'
     })
+  })
+
+  it('uses preferred printings, whether a card is in the index or not', async () => {
+    const indexFile = await writeIndex(await makeTempDir(), {
+      Forest: { name: 'Forest', front: '/magic/default-forest?name=forest' }
+    })
+    const scryfall = fakeScryfall([scryfallCard('Sol Ring')])
+
+    const cards = await createCatalog(indexFile, scryfall).lookupAll(['forest', 'Sol Ring'])
+
+    expect(cards.get('forest')?.front).toBe(`/magic/${CUSTOM_CARD_ART.Forest}?name=forest`)
+    expect(cards.get('Sol Ring')?.front).toBe(`/magic/${CUSTOM_CARD_ART['Sol Ring']}?name=sol-ring`)
   })
 })
