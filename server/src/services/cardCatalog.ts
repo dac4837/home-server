@@ -1,5 +1,5 @@
 import fs from 'node:fs/promises'
-import { getTokenParts, type CardMetadata, type ScryfallCard } from '@home/shared'
+import { faceNames, getTokenParts, type CardMetadata, type ScryfallCard } from '@home/shared'
 import { isNotFound } from '../lib/jsonFile.ts'
 import { scryfall as defaultScryfall, type ScryfallClient } from '../lib/scryfallClient.ts'
 import { toCardMetadata, withCustomArt, type TokenResolver } from './cardMetadata.ts'
@@ -50,7 +50,7 @@ export function createCardCatalog({
     if (mtime === loadedMtime) return
 
     const file = JSON.parse(await fs.readFile(indexFile, 'utf8')) as Record<string, CardMetadata>
-    index = new Map(Object.entries(file).map(([name, card]) => [name.toLowerCase(), card]))
+    index = new Map(Object.entries(file).map(([name, card]) => [normalize(name), card]))
     loadedMtime = mtime
   }
 
@@ -81,7 +81,7 @@ export function createCardCatalog({
     // its name with another card), as in the index built by scripts/cardIndex.ts
     const byName = new Map<string, ScryfallCard>()
     for (const card of found) {
-      for (const face of card.name.split(' // ')) byName.set(normalize(face), card)
+      for (const face of faceNames(card.name)) byName.set(normalize(face), card)
     }
     for (const card of found) byName.set(normalize(card.name), card)
 

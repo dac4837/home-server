@@ -1,4 +1,4 @@
-import { cardImagePath, parseScryfallImageUrl } from '@home/shared'
+import { cardImagePath, faceName, parseScryfallImageUrl } from '@home/shared'
 import { PILES, emptyDeck, newCard, type Card, type Deck, type PileId } from './model.ts'
 
 // Conversion between the editor's Deck and Tabletop Simulator saved-object JSON.
@@ -78,7 +78,7 @@ const transform = (posX: number, posY: number, faceUp: boolean): Transform => ({
   scaleZ: 1
 })
 
-/** Tabletop Simulator needs full URLs, so our own image paths (`/magic/...`) get the site's address. */
+/** Tabletop Simulator needs full URLs, so our image paths (`/magic/...`) get the site's address. */
 const absoluteUrl = (url: string, siteUrl: string) =>
   url.startsWith('/') ? new URL(url, siteUrl).href : url
 
@@ -161,10 +161,7 @@ function pileForTitle(title: string): PileId {
  */
 function hostedImageUrl(url: string, cardName: string): string {
   const image = parseScryfallImageUrl(url)
-  if (!image) return url
-  const [frontName, backName] = cardName.split(' // ')
-  const faceName = (image.side === 'back' ? backName : frontName) ?? cardName
-  return cardImagePath(image.id, image.side, faceName)
+  return image ? cardImagePath(image.id, image.side, faceName(cardName, image.side)) : url
 }
 
 function cardFromTts(card: TtsCard, customDeck: CustomDeck | undefined): Card | null {

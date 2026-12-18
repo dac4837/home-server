@@ -41,7 +41,7 @@ export function ArtOptions({ card, onSelect }: { card: Card; onSelect: (art: Car
       {state.status === 'loaded' && (
         <div className="d-grid gap-2" style={{ gridTemplateColumns: 'repeat(2, 1fr)' }}>
           {state.printings.map((printing) => {
-            const preview = getCardImages(printing, 'normal')
+            const preview = getCardImages(printing)
             const face = toCardFace(printing)
             if (!preview || !face) return null
             return (

@@ -21,8 +21,8 @@ export function DeckListForm({
           Deck list
         </label>
         <div id="deckListHelp" className="form-text mt-0 mb-1">
-          Paste a list exported from TappedOut, Wizards articles, Moxfield, MTGGoldfish, or your own
-          custom list here (multiple formats supported)
+          Paste a list exported from TappedOut, Wizards articles, Moxfield, MTGGoldfish, mtg.wtf,
+          Archidekt, or your own custom list here (multiple formats supported)
         </div>
         <textarea
           id="deckList"

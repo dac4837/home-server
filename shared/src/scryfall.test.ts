@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   cardImagePath,
+  faceName,
   getCardImages,
   getTokenParts,
   hostedCardImages,
@@ -15,7 +16,6 @@ describe('getCardImages', () => {
   it('uses image_uris for single-faced cards', () => {
     const card = { ...baseCard, image_uris: { normal: 'front.jpg', small: 'front-small.jpg' } }
     expect(getCardImages(card)).toEqual({ front: 'front.jpg' })
-    expect(getCardImages(card, 'small')).toEqual({ front: 'front-small.jpg' })
   })
 
   it('uses card_faces for double-faced cards', () => {
@@ -94,6 +94,15 @@ describe('nameSlug', () => {
     expect(nameSlug('Lim-Dûl the Necromancer')).toBe('lim-dul-the-necromancer')
     expect(nameSlug('Fire // Ice')).toBe('fire-ice')
     expect(nameSlug('???')).toBe('')
+  })
+})
+
+describe('faceName', () => {
+  it('picks a side of a double-faced name and keeps other names whole', () => {
+    const delver = 'Delver of Secrets // Insectile Aberration'
+    expect(faceName(delver, 'front')).toBe('Delver of Secrets')
+    expect(faceName(delver, 'back')).toBe('Insectile Aberration')
+    expect(faceName('Shock', 'back')).toBe('Shock')
   })
 })
 

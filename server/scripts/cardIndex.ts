@@ -1,4 +1,5 @@
 import {
+  faceNames,
   isTokenOrEmblem,
   type CardMetadata,
   type ScryfallCard,
@@ -30,8 +31,8 @@ export function shouldSkipCard(card: ScryfallCard): boolean {
  * Builds the name -> card index from Scryfall bulk data. Each name uses its last printing in the
  * bulk data. The preferred printings in `customArt` (name -> Scryfall id) are swapped in when
  * decks are built (`withCustomArt`), so here they are only added to `printings` for uploading; a
- * custom name or id that isn't found throws, so typos are caught. Tokens are looked up in the bulk data first and only
- * fetched individually (via `fetchToken`) when missing.
+ * custom name or id that isn't found throws, so typos are caught. Tokens are looked up in the
+ * bulk data first and only fetched individually (via `fetchToken`) when missing.
  */
 export async function buildCardIndex(
   cards: ScryfallCard[],
@@ -67,8 +68,7 @@ export async function buildCardIndex(
   // let "Front // Back" cards be found by either face name, unless another card has that name
   for (const name of chosen.keys()) {
     const metadata = index[name]
-    if (!metadata || !name.includes(' // ')) continue
-    for (const faceName of name.split(' // ')) index[faceName] ??= metadata
+    if (metadata) for (const face of faceNames(name)) index[face] ??= metadata
   }
   return { index, printings: [...printings.values()] }
 }

@@ -1,8 +1,8 @@
 import {
   CUSTOM_CARD_ART,
-  cardImagePath,
   getTokenParts,
   hostedCardImages,
+  hostedImagePaths,
   type CardMetadata,
   type ScryfallCard,
   type ScryfallRelatedCard,
@@ -16,20 +16,13 @@ export function toToken(card: ScryfallCard): Token | null {
   return images ? { name: card.name, ...images } : null
 }
 
-/** Swaps in the preferred printing from `CUSTOM_CARD_ART`, if the card has one (tokens are kept). */
+/** Swaps in the card's preferred printing from `CUSTOM_CARD_ART`, if any (tokens are kept). */
 export function withCustomArt(
   card: CardMetadata,
   customArt: Record<string, string> = CUSTOM_CARD_ART
 ): CardMetadata {
   const id = customArt[card.name]
-  if (!id) return card
-  if (!card.back) return { ...card, front: cardImagePath(id, 'front', card.name) }
-  const [frontName = card.name, backName = card.name] = card.name.split(' // ')
-  return {
-    ...card,
-    front: cardImagePath(id, 'front', frontName),
-    back: cardImagePath(id, 'back', backName)
-  }
+  return id ? { ...card, ...hostedImagePaths(id, card.name, Boolean(card.back)) } : card
 }
 
 /**

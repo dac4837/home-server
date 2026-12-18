@@ -18,12 +18,12 @@ Personal website and tools, served from a single-board computer on the home netw
 npm workspaces, all TypeScript, Node 26 (see `.nvmrc`).
 
 ```
-shared/   API contract types + Scryfall helpers used by both sides
+shared/   API contract types, Scryfall helpers and preferred card printings used by both sides
 server/   Express 5 API and static hosting (runs .ts directly via Node type stripping)
   src/config.ts       env parsing (fails fast on missing settings)
   src/app.ts          wires routes to services; everything is injected for tests
   src/routes/         thin HTTP layer
-  src/services/       file storage, messages, card lookup, Gemini, santa
+  src/services/       file storage, messages, card lookup + images (R2), Gemini, santa
   src/middleware/     auth (Microsoft JWT), rate limits, error handling
   scripts/            card index + card image sync (cron)
 web/      React 19 + Vite + React Router + Bootstrap

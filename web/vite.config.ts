@@ -5,6 +5,16 @@ import { defineConfig, loadEnv, type Plugin } from 'vite'
 // In dev, the Express server (npm run dev --workspace server) handles the API on port 8080.
 const API_TARGET = process.env.API_TARGET ?? 'http://localhost:8080'
 
+const WEB_DIR = fileURLToPath(new URL('.', import.meta.url))
+
+const HTML_ENTITIES: Record<string, string> = {
+  '&': '&amp;',
+  '<': '&lt;',
+  '>': '&gt;',
+  '"': '&quot;'
+}
+const escapeHtml = (text: string) => text.replace(/[&<>"]/g, (char) => HTML_ENTITIES[char]!)
+
 const createSitePlugin = (siteName: string): Plugin => {
   const manifest = {
     short_name: siteName,
@@ -35,18 +45,7 @@ const createSitePlugin = (siteName: string): Plugin => {
   return {
     name: 'site-metadata',
     transformIndexHtml(html) {
-      return html.replace(
-        '__SITE_NAME__',
-        siteName.replace(/[&<>"]/g, (char) => {
-          const entities: Record<string, string> = {
-            '&': '&amp;',
-            '<': '&lt;',
-            '>': '&gt;',
-            '"': '&quot;'
-          }
-          return entities[char] ?? char
-        })
-      )
+      return html.replace('__SITE_NAME__', escapeHtml(siteName))
     },
     configureServer(server) {
       server.middlewares.use((req, res, next) => {
@@ -84,7 +83,7 @@ const authBridgeDev: Plugin = {
 }
 
 export default defineConfig(({ mode }) => {
-  const { VITE_SITE_NAME = 'Home Server' } = loadEnv(mode, process.cwd(), 'VITE_')
+  const { VITE_SITE_NAME = 'Home Server' } = loadEnv(mode, WEB_DIR, 'VITE_')
 
   return {
     plugins: [react(), authBridgeDev, createSitePlugin(VITE_SITE_NAME)],
@@ -100,7 +99,7 @@ export default defineConfig(({ mode }) => {
       port: 3000,
       proxy: {
         '/api': API_TARGET,
-        // only /files/<name> downloads and /magic/<id> card images; /files and /magic are React pages
+        // only /files/<name> downloads and /magic/<id> images; /files and /magic are React pages
         '^/files/.+': API_TARGET,
         '^/magic/.+': API_TARGET
       }

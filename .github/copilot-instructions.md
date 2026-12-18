@@ -8,10 +8,9 @@ the data directory layout. This file covers conventions and pitfalls.
 
 npm workspaces, TypeScript everywhere:
 
-- `shared/`: API contract types (`api.ts`), shared limits, Scryfall helpers, preferred card
-  printings. Imported as
-  `@home/shared`, straight from source (no build). Must stay runtime-agnostic: no `node:` or
-  DOM imports.
+- `shared/`: API contract types (`api.ts`), shared limits, Scryfall helpers and preferred card
+  printings. Imported as `@home/shared`, straight from source (no build). Must stay
+  runtime-agnostic: no `node:` or DOM imports.
 - `server/`: Express 5. `src/index.ts` wires real dependencies into `createApp()` (`src/app.ts`).
   More in `.github/instructions/server.instructions.md`.
 - `web/`: React 19 + Vite + React Router 8 + Bootstrap. More in

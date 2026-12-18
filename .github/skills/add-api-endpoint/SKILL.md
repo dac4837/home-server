@@ -1,6 +1,6 @@
 ---
 name: add-api-endpoint
-description: Add or extend a server API endpoint in home-server end to end (shared contract type, service, route, wiring, tests, web client call). Use when adding features such as file upload/delete, disk space, or a deck-list parser.
+description: Add or extend a server API endpoint in home-server end to end (shared contract type, service, route, wiring, tests, web client call). Use when adding features such as file upload/delete, disk space, or audio messages.
 ---
 
 # Add an API endpoint

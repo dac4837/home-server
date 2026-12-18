@@ -82,8 +82,9 @@ from Scryfall. Scryfall blocks TTS, so the images in deck files are served by th
   changes and is built periodically (cron) by `npm run sync-cards` from Scryfall bulk data.
   `Front // Back` cards are also indexed by each face name. `buildDeck` looks the whole deck
   up in one `lookupAll` call. Names missing from the index are fetched together from
-  Scryfall's `/cards/collection` (up to 75 per request, front face names match), with their tokens in one more batch by id; only names that still don't
-  match (typos) get a single fuzzy `/cards/named` search. Don't go back to one request per card:
+  Scryfall's `/cards/collection` (up to 75 per request, front face names match), with their
+  tokens in one more batch by id; only names that still don't match (typos) get a single fuzzy
+  `/cards/named` search. Don't go back to one request per card:
   a deck of new cards trips Scryfall's rate limit (HTTP 429). A stale index causes exactly that,
   so keep `npm run sync-cards` on its cron.
 - **Preferred printings** (name -> Scryfall id) are in `CUSTOM_CARD_ART`
@@ -117,7 +118,7 @@ from Scryfall. Scryfall blocks TTS, so the images in deck files are served by th
 - A title line (TappedOut's `Name ...`, mtg.wtf's `// NAME: ...`) is returned as `name` and
   pre-fills the deck name on the page.
 - The endpoint is public and rate-limited, and accepts at most `settings.deckList.maxCards`
-  different names because each cache miss is a Scryfall request.
+  different names because each name missing from the card index is a Scryfall request.
 
 ## AI photos
 

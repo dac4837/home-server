@@ -7,8 +7,8 @@ import { Readable } from 'node:stream'
 import { createGunzip } from 'node:zlib'
 import { CUSTOM_CARD_ART, type ScryfallCard } from '@home/shared'
 import { loadMagicBucketConfig, resolveDataPaths } from '../src/config.ts'
-import { scryfall, SCRYFALL_HEADERS } from '../src/lib/scryfallClient.ts'
-import { CARD_IMAGE_PREFIX, downloadScryfallImage } from '../src/services/cardImages.ts'
+import { downloadScryfallImage, scryfall, SCRYFALL_HEADERS } from '../src/lib/scryfallClient.ts'
+import { CARD_IMAGE_PREFIX } from '../src/services/cardImages.ts'
 import { createR2ObjectStore } from '../src/services/objectStore.ts'
 import { imagesToUpload, uploadImages } from './cardImageUpload.ts'
 import { buildCardIndex } from './cardIndex.ts'
@@ -20,7 +20,7 @@ interface BulkDataList {
   data: { type: string; jsonl_download_uri: string | null }[]
 }
 
-/** Downloads the gzipped JSON Lines file (one card per line) and parses it as it is decompressed. */
+/** Downloads the gzipped JSON Lines file (one card per line), parsing it as it decompresses. */
 async function downloadBulkCards(): Promise<ScryfallCard[]> {
   const bulk = await scryfall.getJson<BulkDataList>(BULK_DATA_URL)
   const uri = bulk?.data.find((entry) => entry.type === BULK_TYPE)?.jsonl_download_uri

@@ -33,19 +33,29 @@ export interface ScryfallCard {
 }
 
 /**
- * Front/back image URLs for a card. Double-faced cards keep their images on `card_faces`;
- * everything else (including split/adventure cards that have faces but one image) uses `image_uris`.
+ * Front/back URLs of a card's "normal" images, the size decks use. Double-faced cards keep their
+ * images on `card_faces`; everything else (including split/adventure cards that have faces but
+ * one image) uses `image_uris`.
  */
-export function getCardImages(card: ScryfallCard, size: ImageSize = 'normal'): CardImages | null {
+export function getCardImages(card: ScryfallCard): CardImages | null {
   const [frontFace, backFace] = card.card_faces ?? []
-  const faceFront = frontFace?.image_uris?.[size]
-  const faceBack = backFace?.image_uris?.[size]
+  const faceFront = frontFace?.image_uris?.normal
+  const faceBack = backFace?.image_uris?.normal
   if (faceFront && faceBack) {
     return { front: faceFront, back: faceBack }
   }
 
-  const front = card.image_uris?.[size]
+  const front = card.image_uris?.normal
   return front ? { front } : null
+}
+
+/** "Delver of Secrets // Insectile Aberration" -> both names; other names on their own. */
+export const faceNames = (name: string) => name.split(' // ')
+
+/** The name of one side of a card: "Insectile Aberration" for the back of the card above. */
+export function faceName(name: string, side: CardSide): string {
+  const [front = name, back = name] = faceNames(name)
+  return side === 'back' ? back : front
 }
 
 export function isTokenOrEmblem(typeLine: string | undefined): boolean {
@@ -60,7 +70,7 @@ const SCRYFALL_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{1
 
 export const isScryfallId = (id: string) => SCRYFALL_ID.test(id)
 
-// e.g. https://cards.scryfall.io/large/front/f/9/f9b2ff2a-6dfe-4635-8da2-22d525e82b94.jpg?1783946552
+// e.g. https://cards.scryfall.io/large/front/f/9/<id>.jpg?1783946552
 // (older exports used other scryfall.com hosts and folders, but the end of the path is the same)
 const SCRYFALL_IMAGE_URL =
   /^https?:\/\/(?:[\w-]+\.)*scryfall\.(?:io|com)\/(?:[^?#]*\/)?(front|back)\/[0-9a-f]\/[0-9a-f]\/([0-9a-f-]{36})\.\w+(?:[?#].*)?$/
@@ -95,16 +105,22 @@ export function cardImagePath(id: string, side: CardSide, name: string): string 
 }
 
 /**
- * This server's image paths for a card, named after each face. Tabletop Simulator can't load
- * Scryfall's images, so decks use these.
+ * This server's image paths for a printing. Each side of a double-faced card is named after its
+ * face.
+ */
+export function hostedImagePaths(id: string, name: string, doubleFaced: boolean): CardImages {
+  if (!doubleFaced) return { front: cardImagePath(id, 'front', name) }
+  return {
+    front: cardImagePath(id, 'front', faceName(name, 'front')),
+    back: cardImagePath(id, 'back', faceName(name, 'back'))
+  }
+}
+
+/**
+ * This server's image paths for a card, or null if Scryfall has no image. Tabletop Simulator
+ * can't load Scryfall's images, so decks use these.
  */
 export function hostedCardImages(card: ScryfallCard): CardImages | null {
   const images = getCardImages(card)
-  if (!images) return null
-  const [frontFace, backFace] = card.card_faces ?? []
-  if (!images.back) return { front: cardImagePath(card.id, 'front', card.name) }
-  return {
-    front: cardImagePath(card.id, 'front', frontFace?.name ?? card.name),
-    back: cardImagePath(card.id, 'back', backFace?.name ?? card.name)
-  }
+  return images && hostedImagePaths(card.id, card.name, Boolean(images.back))
 }

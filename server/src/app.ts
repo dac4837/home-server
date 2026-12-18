@@ -1,5 +1,6 @@
 import express, { type RequestHandler } from 'express'
 import helmet from 'helmet'
+import { CARD_IMAGE_PATH } from '@home/shared'
 import { settings } from './config.ts'
 import { errorHandler } from './middleware/errorHandler.ts'
 import { hourlyRateLimit } from './middleware/rateLimit.ts'
@@ -62,7 +63,7 @@ export function createApp(deps: AppDependencies): express.Express {
       lists: hourlyRateLimit(limits.deckLists)
     })
   )
-  app.use('/magic', cardImagesRouter(deps.cardImages, hourlyRateLimit(limits.cardImages)))
+  app.use(CARD_IMAGE_PATH, cardImagesRouter(deps.cardImages, hourlyRateLimit(limits.cardImages)))
   app.use('/files', publicFilesRouter(deps.publicFiles))
   app.use(santaRouter(deps.santa))
   app.use(redirectsRouter(deps.redirects))

@@ -88,3 +88,13 @@ export function createScryfallClient({
 
 /** Shared by every caller, so they all take turns under the same rate limit. */
 export const scryfall = createScryfallClient()
+
+/** Downloads a card image from Scryfall's image server, which has no rate limit. */
+export async function downloadScryfallImage(
+  url: string,
+  fetchFn: typeof fetch = fetch
+): Promise<Uint8Array> {
+  const response = await fetchFn(url, { headers: { 'User-Agent': SCRYFALL_HEADERS['User-Agent'] } })
+  if (!response.ok) throw new Error(`Image download failed (${response.status}): ${url}`)
+  return new Uint8Array(await response.arrayBuffer())
+}
